@@ -1151,5 +1151,64 @@ label:focus-within,button:focus-visible,input:focus-visible,select:focus-visible
   };
 })();
 </script>
+<script>
+(function () {
+  const KEY = "apu_datos_informe_v1";
+  const campos = [["obra", "Nombre de la obra"], ["ubicacion", "Ubicación"], ["mandante", "Mandante / cliente"], ["autor", "Elaborado por"], ["fecha", "Fecha", "date"]];
+  let datos = {};
+  try { datos = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) {}
+  const card = document.createElement("div"); card.className = "card no-print"; card.id = "sec-informe";
+  card.innerHTML = `<div class="card-header" onclick="toggleCard(this)"><h2>🧾 Datos para el PDF</h2><span class="chevron">▼</span></div><div class="card-body">
+    <div class="form-grid">${campos.map(([k, t, tipo]) => `<div><label for="inf_${k}">${t}</label><input id="inf_${k}" type="${tipo || "text"}" maxlength="120"></div>`).join("")}
+    <div><label for="inf_logo">Logo (PNG o JPG)</label><input id="inf_logo" type="file" accept="image/png,image/jpeg,image/webp"></div></div>
+    <div id="inf_vista" style="margin-top:10px"></div>
+    <button type="button" id="inf_quitar" class="btn-danger btn-sm" style="margin-top:8px">Quitar logo</button>
+    <p id="inf_aviso" role="status" style="margin-top:8px"></p></div>`;
+  document.getElementById("sec-resumen").after(card);
+  const el = id => document.getElementById("inf_" + id);
+  const logo = new Image(); logo.alt = "Logo"; logo.style.cssText = "max-width:180px;max-height:70px";
+  const guardar = () => {
+    try { localStorage.setItem(KEY, JSON.stringify(datos)); el("aviso").textContent = ""; }
+    catch (e) { el("aviso").textContent = "No se pudieron guardar los datos en este navegador."; }
+  };
+  const mostrar = () => {
+    el("vista").textContent = ""; el("quitar").hidden = !datos.logo;
+    if (datos.logo) { logo.src = datos.logo; el("vista").append(logo); }
+  };
+  campos.forEach(([k]) => { el(k).value = datos[k] || ""; el(k).addEventListener("input", e => { datos[k] = e.target.value; guardar(); }); });
+  el("logo").addEventListener("change", e => {
+    const archivo = e.target.files[0]; if (!archivo) return;
+    const url = URL.createObjectURL(archivo), img = new Image();
+    img.onload = () => {
+      const f = Math.min(1, 600 / img.width, 300 / img.height), c = document.createElement("canvas");
+      c.width = Math.max(1, Math.round(img.width * f)); c.height = Math.max(1, Math.round(img.height * f));
+      c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+      datos.logo = c.toDataURL("image/png"); URL.revokeObjectURL(url); mostrar(); guardar();
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); el("aviso").textContent = "No se pudo leer la imagen. Use un PNG o JPG."; };
+    img.src = url;
+  });
+  el("quitar").addEventListener("click", () => { delete datos.logo; el("logo").value = ""; mostrar(); guardar(); });
+  mostrar();
+
+  // Se ejecuta después de armar la hoja de impresión
+  window.addEventListener("beforeprint", () => {
+    const hoja = document.getElementById("hoja");
+    const filas = campos.filter(([k]) => k !== "fecha" && datos[k]);
+    if (datos.fecha) {
+      const th = [...hoja.querySelectorAll("th")].find(x => x.textContent === "Fecha impresión");
+      if (th) { th.textContent = "Fecha"; th.nextElementSibling.textContent = datos.fecha.split("-").reverse().join("-"); }
+    }
+    const cab = document.createElement("div"); cab.style.marginBottom = "10px";
+    if (datos.logo) { const i = logo.cloneNode(); i.style.cssText += ";display:block;margin-bottom:8px"; cab.append(i); }
+    if (filas.length) {
+      const t = document.createElement("table");
+      filas.forEach(([k, nombre]) => { const tr = t.insertRow(), th = document.createElement("th"); th.textContent = nombre; th.style.width = "30%"; tr.append(th); tr.insertCell().textContent = datos[k]; });
+      cab.append(t);
+    }
+    hoja.prepend(cab);
+  });
+})();
+</script>
 </body>
 </html>
