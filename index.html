@@ -1550,7 +1550,7 @@ label:focus-within,button:focus-visible,input:focus-visible,select:focus-visible
   function inicio() {
     origen = null; cantidad = "";
     vista("inicio", `<input id="mQ" type="search" placeholder="Escribe una partida, por ejemplo: hormigón" aria-label="Buscar partida" autocomplete="off"><ul id="mLista"></ul>
-      <div class="barra"><button id="mPres">Ver presupuesto (${reales().length})</button><button id="mFull">Vista completa</button></div>`);
+      <div class="barra"><button id="mPres">Ver presupuesto (${reales().length})</button><button id="mFull">Vista completa</button><button id="mBase">Restaurar las ${DEFAULT_APUS.length} partidas base</button></div><p id="mInfo" role="status" class="barra"></p>`);
     const q = $m("mQ"), lista = $m("mLista");
     q.oninput = () => {
       const w = norm(q.value).split(/\s+/).filter(Boolean); sel = 0;
@@ -1566,6 +1566,13 @@ label:focus-within,button:focus-visible,input:focus-visible,select:focus-visible
     };
     lista.onclick = e => { const b = e.target.closest("button"); if (b) abrir(state.apus.find(a => a.id === b.dataset.id)); };
     $m("mPres").onclick = previa;
+    $m("mBase").onclick = () => {
+      if (!confirm("Las partidas base volverán a sus valores originales, incluidos los cambios hechos en la Vista completa. Las partidas nuevas que guardaste y el presupuesto se conservan. ¿Continuar?")) return;
+      state.apus = [...structuredClone(DEFAULT_APUS), ...state.apus.filter(esPropia)];
+      if (!state.apus.some(a => a.id === state.activeId)) state.activeId = state.apus[0].id;
+      saveState(); applyState(); renderAll(); window.pintarPresupuesto?.(); inicio();
+      $m("mInfo").textContent = `Se restauraron las ${DEFAULT_APUS.length} partidas base.`;
+    };
     $m("mFull").onclick = completa;
     q.focus();
   }
