@@ -1319,5 +1319,22 @@ label:focus-within,button:focus-visible,input:focus-visible,select:focus-visible
   });
 })();
 </script>
+<style>
+.partida-ref{display:block;font-size:0.78rem;font-weight:500;color:var(--text-muted);margin-top:3px}
+</style>
+<script>
+// Replica la partida cargada en el encabezado de los módulos que la usan
+(function () {
+  const origen = document.getElementById("loadedName");
+  const refs = ["sec-simple", "sec-detalle", "sec-recursos", "sec-resumen", "sec-inversa", "pres"].map(id => {
+    const titulo = document.querySelector("#" + id + " .card-header h2"); if (!titulo) return null;
+    const ref = document.createElement("span"); ref.className = "partida-ref";
+    titulo.append(ref); return ref;
+  }).filter(Boolean);
+  const pintar = () => refs.forEach(r => r.textContent = "Partida cargada: " + origen.textContent);
+  new MutationObserver(pintar).observe(origen, { childList: true, characterData: true, subtree: true });
+  pintar();
+})();
+</script>
 </body>
 </html>
