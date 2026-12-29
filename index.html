@@ -579,6 +579,8 @@ let state = { theme: "light", params: { ls: 50, gg: 15, ut: 10, iva: 19 }, apus:
 
 const esc = v => String(v ?? "").replace(/[&<>"]/g, c => "&#" + c.charCodeAt(0) + ";");
 const clp = n => "$" + Math.round(n || 0).toLocaleString("es-CL");
+const esEstimada = a => /valor estimado/i.test(a.obs || "") && !a.ref;
+const aprox = n => n > 0 ? Number(n.toPrecision(2)) : 0;
 function toggleCard(header) { header.parentElement.classList.toggle("collapsed"); }
 const getActiveApu = () => state.apus.find(a => a.id === state.activeId) || state.apus[0];
 
@@ -609,7 +611,7 @@ function calcTotals(apu) {
   const moConLS = sum["Mano de Obra"] * (1 + p.ls / 100);
   const cd = mat + moConLS + maq + sub;
   const gg = cd * p.gg / 100;
-  const ut = (cd + gg) * p.ut / 100;
+  const ut = cd * p.ut / 100;
   const neto = cd + gg + ut;
   return { mat, moConLS, maq, sub, cd, gg, ut, neto, total: neto * (1 + p.iva / 100) };
 }
@@ -634,7 +636,7 @@ function renderApuList() {
     const div = document.createElement("div");
     div.className = "apu-item" + (a.id === state.activeId ? " active" : "");
     div.innerHTML = `<div class="apu-item-title">${a.code ? esc(a.code) + " — " : ""}${esc(a.name)}</div>
-      <div class="apu-item-meta"><span>${esc(a.category)} • ${esc(a.unit)}</span><strong>${clp(calcTotals(a).neto)}</strong></div>`;
+      <div class="apu-item-meta"><span>${esc(a.category)} • ${esc(a.unit)}</span><strong>${esEstimada(a) ? "⚠ ≈ " + clp(aprox(calcTotals(a).neto)) : clp(calcTotals(a).neto)}</strong></div>`;
     div.tabIndex = 0;
     div.title = "Cargar en el panel de trabajo";
     div.onclick = () => { state.activeId = a.id; saveState(); renderAll(); $("sec-cargada").scrollIntoView({ behavior: "smooth", block: "start" }); };
@@ -827,7 +829,7 @@ renderAll();
       if (raw === "" || !(q > 0) || Number(raw) < 0) return { now, next: null };
       let next = Number(raw) / q;
       if (g("invIva").value === "1") next /= 1 + p.iva / 100;
-      if (g("invGG").value === "1") next /= (1 + p.gg / 100) * (1 + p.ut / 100);
+      if (g("invGG").value === "1") next /= 1 + (p.gg + p.ut) / 100;
       if (n === 1 && g("invLS").value === "0") next *= 1 + p.ls / 100;
       return { now, next };
     });
@@ -884,6 +886,71 @@ renderAll();
   };
   ["paramGG", "paramUT", "paramIVA", "paramLS"].forEach(id => g(id).addEventListener("input", preview));
   renderAll();
+})();
+</script>
+
+<style>
+.aviso{padding:10px 12px;border:2px dashed #b45309;border-radius:8px;margin:8px 0}
+body.simple #sec-parametros,body.simple #sec-detalle,body.simple #sec-recursos,body.simple #sec-inversa,body.simple #sec-resumen,body.simple [data-go]:not([data-go="sec-simple"]){display:none}
+#pres table{width:100%}
+</style>
+<script>
+(function () {
+  const g = id => document.getElementById(id);
+  const aviso = document.createElement("div"); aviso.setAttribute("role", "note");
+  g("loadedName").after(aviso);
+  const modo = document.createElement("button"); modo.className = "btn-sm"; modo.type = "button";
+  g("btnTheme").before(modo);
+  const pintaModo = () => { const s = state.modo !== "experto"; document.body.classList.toggle("simple", s); modo.textContent = s ? "Ver modo experto" : "Ver modo simple"; };
+  modo.onclick = () => { state.modo = state.modo === "experto" ? "simple" : "experto"; saveState(); pintaModo(); };
+
+  const pres = document.createElement("div"); pres.className = "card"; pres.id = "pres";
+  pres.innerHTML = `<div class="card-header" onclick="toggleCard(this)"><h2>🧾 Presupuesto de la obra</h2><span class="chevron">▼</span></div>
+  <div class="card-body"><label for="pCant">Cantidad de la partida cargada (<span id="pUn"></span>)</label>
+  <input id="pCant" type="number" min="0" step="any"><button id="pAdd" type="button" class="btn-primary btn-sm">Agregar al presupuesto</button>
+  <div class="table-wrap" id="pLista"></div><button id="pCsv" type="button" class="btn-sm">Descargar para Excel (CSV)</button></div>`;
+  aviso.closest(".card").after(pres);
+
+  const filas = () => (state.presupuesto || []).map((f, i) => {
+    const a = state.apus.find(x => x.id === f.id); if (!a) return null;
+    const pu = Math.round(calcTotals(a).neto);
+    return { i, a, cant: f.cant, pu, sub: pu * f.cant };
+  }).filter(Boolean);
+  function pinta() {
+    const F = filas(), neto = F.reduce((s, f) => s + f.sub, 0), est = F.filter(f => esEstimada(f.a)).reduce((s, f) => s + f.sub, 0);
+    g("pCsv").disabled = !F.length;
+    g("pLista").innerHTML = !F.length ? "<p>Aún no hay partidas. Elige una, escribe la cantidad y agrégala.</p>" :
+      `<table><thead><tr><th>Partida</th><th class="num">Cantidad</th><th class="num">P. unitario</th><th class="num">Subtotal</th><th></th></tr></thead><tbody>` +
+      F.map(f => `<tr><td>${esEstimada(f.a) ? "⚠ " : ""}${esc(f.a.code)} ${esc(f.a.name)}</td><td class="num">${f.cant.toLocaleString("es-CL")} ${esc(f.a.unit)}</td><td class="num">${clp(f.pu)}</td><td class="num">${clp(f.sub)}</td><td><button type="button" class="btn-danger btn-sm" data-q="${f.i}" aria-label="Quitar">✕</button></td></tr>`).join("") +
+      `</tbody></table><p>Neto: <strong>${clp(neto)}</strong>. IVA: ${clp(neto * state.params.iva / 100)}. Total: <strong>${clp(neto * (1 + state.params.iva / 100))}</strong></p>` +
+      (est ? `<p class="aviso">⚠ ${Math.round(est / neto * 100)}% del neto viene de partidas sin cotizar. No lo uses como oferta.</p>` : "");
+  }
+  g("pAdd").onclick = () => {
+    const cant = Number(g("pCant").value); if (!(cant > 0)) return g("pCant").focus();
+    (state.presupuesto ||= []).push({ id: getActiveApu().id, cant }); g("pCant").value = ""; saveState(); pinta();
+  };
+  g("pLista").onclick = e => { const q = e.target.dataset.q; if (q === undefined) return; state.presupuesto.splice(Number(q), 1); saveState(); pinta(); };
+  g("pCsv").onclick = () => {
+    const c = v => '"' + String(v ?? "").replace(/^[=+\-@]/, "'$&").replace(/"/g, '""') + '"';
+    const num = n => String(n).replace(".", ",");
+    const L = [["Código", "Partida", "Un.", "Cantidad", "P.U. neto", "Subtotal neto", "Estado"].map(c).join(";")]
+      .concat(filas().map(f => [c(f.a.code), c(f.a.name), c(f.a.unit), num(f.cant), f.pu, num(f.sub), c(esEstimada(f.a) ? "Estimado sin cotizar" : f.a.ref ? "Ajustado con presupuesto" : "Base")].join(";")));
+    const l = document.createElement("a"); l.href = URL.createObjectURL(new Blob(["\ufeff" + L.join("\r\n")], { type: "text/csv" })); l.download = "presupuesto_obra.csv"; l.click();
+  };
+
+  const antes = window.renderActiveApu;
+  window.renderActiveApu = function () {
+    antes();
+    const a = getActiveApu(), est = esEstimada(a), mats = a.items.filter(i => i.type === "Material");
+    aviso.className = est || a.ref ? "aviso" : "";
+    aviso.innerHTML = (est ? `⚠ <strong>Estimación sin cotizar.</strong> Orden de magnitud: cerca de ${clp(aprox(calcTotals(a).neto))} neto por ${esc(a.unit)}. Cotiza antes de usarlo.` :
+      a.ref ? `Ajustada con: ${esc(a.ref.source || "presupuesto sin nombre")}. Lo que dejaste en blanco no cambió.` : "") +
+      (mats.length === 1 ? "<br>Materiales en un solo monto: no indica cantidades de cemento, fierro u otros." : "");
+    g("pUn").textContent = a.unit;
+    pinta();
+  };
+  ["paramLS", "paramGG", "paramUT", "paramIVA"].forEach(id => g(id).addEventListener("input", pinta));
+  pintaModo(); renderAll();
 })();
 </script>
 </body>
