@@ -1674,6 +1674,9 @@ label:focus-within,button:focus-visible,input:focus-visible,select:focus-visible
   volver.className = "btn-primary no-print";
   volver.style.cssText = "position:fixed;right:16px;bottom:16px;z-index:400;box-shadow:0 4px 14px rgba(0,0,0,.35)";
   document.body.append(volver);
+  const volverArriba = document.createElement("button");
+  volverArriba.id = "mVolverArriba"; volverArriba.textContent = "Vista simple";
+  volverArriba.onclick = () => volver.onclick();
   const base = document.createElement("button");
   base.id = "mBase"; base.textContent = `Restaurar las ${DEFAULT_APUS.length} partidas base`;
   base.onclick = () => {
@@ -1684,6 +1687,7 @@ label:focus-within,button:focus-visible,input:focus-visible,select:focus-visible
     alert(`Se restauraron las ${DEFAULT_APUS.length} partidas base.`);
   };
   document.querySelector(".header-actions").prepend(base);
+  document.querySelector(".header-actions").prepend(volverArriba);
   const volverPres = document.createElement("button");
   volverPres.id = "mVolverPres"; volverPres.textContent = "Vista simple";
   volverPres.onclick = () => volver.onclick();
