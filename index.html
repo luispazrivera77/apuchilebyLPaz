@@ -1000,5 +1000,31 @@ label:focus-within,button:focus-visible,input:focus-visible,select:focus-visible
   renderAll();
 })();
 </script>
+<script>
+(function () {
+  const g = id => document.getElementById(id);
+  // Insumos comunes: solo nombre y unidad, sin precios
+  const COMUNES = { "Material": { "Cemento (saco 25 kg)": "saco", "Arena": "m³", "Grava": "m³", "Gravilla": "m³", "Agua": "m³", "Fierro de construcción A630-420H": "kg", "Alambre negro N°18": "kg", "Ladrillo fiscal": "un", "Bloque de cemento": "un", "Madera de pino": "pulg", "Clavos": "kg", "Pintura látex": "gl" },
+    "Mano de Obra": { "Maestro primera": "día", "Maestro segunda": "día", "Ayudante": "día", "Jornal": "día" },
+    "Maquinaria": { "Betonera": "día", "Vibrador de inmersión": "día", "Placa compactadora": "día", "Andamios": "día" },
+    "Subcontrato": {} };
+  const lista = (campo, id) => { const d = document.createElement("datalist"); d.id = id; document.body.append(d); g(campo).setAttribute("list", id); g(campo).autocomplete = "off"; return d; };
+  const desc = lista("itemDesc", "listaDesc"), un = lista("itemUnit", "listaUn");
+  let conocidas = new Map();
+  function llenar() {
+    const tipo = g("itemType").value;
+    conocidas = new Map(Object.entries(COMUNES[tipo] || {}));
+    state.apus.forEach(a => a.items.forEach(i => { if (i.type === tipo && i.desc && !esDesgaste(i) && !conocidas.has(i.desc)) conocidas.set(i.desc, i.unit); }));
+    const unidades = new Set(["un", "m", "ml", "m²", "m³", "kg", "lt", "gl", "saco", "día", "hh"]);
+    state.apus.forEach(a => a.items.forEach(i => i.unit && unidades.add(i.unit)));
+    desc.replaceChildren(...[...conocidas.keys()].map(v => new Option(v, v)));
+    un.replaceChildren(...[...unidades].map(v => new Option(v, v)));
+  }
+  g("itemType").addEventListener("change", llenar);
+  g("itemDesc").addEventListener("focus", llenar);
+  g("itemDesc").addEventListener("input", () => { const u = conocidas.get(g("itemDesc").value); if (u) g("itemUnit").value = u; });
+  llenar();
+})();
+</script>
 </body>
 </html>
