@@ -75,15 +75,15 @@ td.num, th.num { text-align:right; font-variant-numeric:tabular-nums; }
       <div id="ufHoy" role="status" style="flex-basis:100%;font-weight:600">UF: consultando…</div>
       <button id="btnStartTour" class="btn-primary">💡 Guía paso a paso</button>
       <button id="btnTheme">🌙 Tema oscuro</button>
-      <button id="btnImprimir">🖨️ Imprimir / PDF</button>
-      <button id="btnImprimirApu">📄 Imprimir solo este APU</button>
+      <button id="btnImprimir">🖨️ Imprimir / PDF APU</button>
+      <button id="btnImprimirApu">🖨️ Imprimir / PDF APU</button>
       <button id="btnExportJson">⬇️ Exportar JSON</button>
       <label class="btn" style="margin:0">⬆️ Importar JSON<input id="inputImportJson" type="file" accept=".json" class="oculto" /></label>
       <button type="button" class="ayuda-q no-print" style="align-self:center" aria-label="Qué hacen los botones de carga y descarga" aria-expanded="false" aria-controls="ayudaArchivos" title="¿Qué hacen los botones de carga y descarga?" onclick="const t=document.getElementById('ayudaArchivos');t.hidden=!t.hidden;this.setAttribute('aria-expanded',!t.hidden)">?</button>
       <div id="ayudaArchivos" class="ayuda-txt" style="flex-basis:100%;max-width:560px" hidden>
         <strong>⬇️ Exportar JSON:</strong> descarga un respaldo de tus partidas, parámetros, presupuesto y datos del informe (obra, mandante, logo, etc.).<br>
         <strong>⬆️ Importar JSON:</strong> carga un respaldo creado con Exportar. <strong>Reemplaza lo que tienes ahora</strong>, así que exporta antes si quieres conservarlo.<br>
-        <strong>📊 Descargar APU en Excel:</strong> descarga la partida cargada para revisarla o compartirla. Ese archivo no se puede volver a importar.
+        <strong>📊 Descargar Excel APU:</strong> descarga la partida cargada para revisarla o compartirla. Ese archivo no se puede volver a importar.
       </div>
       <a class="btn" href="https://wa.me/56941524196" target="_blank" rel="noopener" title="Escribir por WhatsApp a LPaz: +56 9 4152 4196" style="background:#25d366;border-color:#25d366;color:#fff;text-decoration:none"><svg width="18" height="18" fill="currentColor" aria-hidden="true" style="vertical-align:-4px;margin-right:6px" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413Z"/></svg>WhatsApp LPaz +56 9 4152 4196</a>
     </div>
@@ -181,7 +181,7 @@ td.num, th.num { text-align:right; font-variant-numeric:tabular-nums; }
             <div class="kpi"><div class="kpi-label">Gastos Generales</div><div class="kpi-value" id="kpiGG"></div></div>
             <div class="kpi"><div class="kpi-label">Utilidad</div><div class="kpi-value" id="kpiUT"></div></div>
             <div class="kpi highlight"><div class="kpi-label">Precio Unitario Neto</div><div class="kpi-value" id="kpiNeto"></div></div>
-            <div class="kpi highlight"><div class="kpi-label">Total c/ IVA</div><div class="kpi-value" id="kpiTotal"></div></div>
+            <div class="kpi highlight"><div class="kpi-label">Total c/ IVA</div><div class="kpi-value" id="kpiTotal"></div><div class="uf-total" data-label="Total con IVA en UF"></div></div>
           </div>
         </div>
       </div>
@@ -674,6 +674,8 @@ function renderActiveApu() {
   const t = calcTotals(apu);
   const kpis = { Mat: t.mat, MO: t.moConLS, Maq: t.maq, Sub: t.sub, CD: t.cd, GG: t.gg, UT: t.ut, Neto: t.neto, Total: t.total };
   Object.entries(kpis).forEach(([k, v]) => $("kpi" + k).textContent = clp(v));
+  const enUF = document.querySelector("#kpiTotal + .uf-total");
+  if (enUF) { enUF.dataset.pesos = t.total; window.pintarUF?.(); }
 }
 function renderAll() { renderApuList(); renderActiveApu(); }
 function removeItem(i) { getActiveApu().items.splice(i, 1); saveState(); renderAll(); }
@@ -937,7 +939,7 @@ body.simple #sec-parametros,body.simple #sec-detalle,body.simple #sec-recursos,b
   <input id="pCant" type="number" min="0" step="any"><button id="pAdd" type="button" class="btn-primary btn-sm">Agregar al presupuesto</button>
   <div id="pEj" hidden><p class="aviso">Estas filas son un ejemplo, no son de tu obra. Bórralo antes de armar tu presupuesto.</p><button id="pBorrarEj" type="button" class="btn-danger btn-sm">Borrar ejemplo</button></div>
   <div class="table-wrap" id="pLista"></div><div id="pApus"></div>
-  <button id="pPrint" type="button" class="btn-primary btn-sm">Imprimir / PDF presupuesto con sus APU</button><button id="pXlsx" type="button" class="btn-primary btn-sm">📊 Excel con una hoja por partida</button><button id="pCsv" type="button" class="btn-sm">Descargar solo resumen (CSV)</button></div>`;
+  <button id="pPrint" type="button" class="btn-primary btn-sm">🖨️ Imprimir / PDF presupuesto</button><button id="pXlsx" type="button" class="btn-primary btn-sm">📊 Descargar Excel presupuesto</button><button id="pCsv" type="button" class="btn-sm">⬇️ Descargar CSV presupuesto</button></div>`;
   aviso.closest(".card").after(pres);
 
   const filas = () => (state.presupuesto || []).map((f, i) => {
@@ -962,7 +964,7 @@ body.simple #sec-parametros,body.simple #sec-detalle,body.simple #sec-recursos,b
   function pinta() {
     const F = filas(), neto = F.reduce((s, f) => s + f.sub, 0), est = F.filter(f => esEstimada(f.a)).reduce((s, f) => s + f.sub, 0);
     g("pCsv").disabled = g("pPrint").disabled = g("pXlsx").disabled = !F.length;
-    g("btnImprimir").textContent = F.length ? "🖨️ Imprimir / PDF presupuesto" : "🖨️ Imprimir / PDF";
+    g("btnImprimir").textContent = F.length ? "🖨️ Imprimir / PDF presupuesto" : "🖨️ Imprimir / PDF APU";
     g("btnImprimirApu").style.display = F.length ? "" : "none";
     apilados(F);
     g("pEj").hidden = !F.some(f => f.ej);
@@ -1114,6 +1116,7 @@ label:focus-within,button:focus-visible,input:focus-visible,select:focus-visible
     <table><thead><tr><th>Descripción</th><th>Un.</th><th class="n">Cantidad</th><th class="n">P. unitario</th><th class="n">Subtotal</th></tr></thead><tbody>${cuerpo}
     ${fila("Costo directo", t.cd, 1)}${fila(`Gastos generales (${p.gg}%)`, t.gg)}${fila(`Utilidad (${p.ut}%)`, t.ut)}${fila("Precio unitario neto", t.neto, 1)}${fila(`IVA (${p.iva}%)`, t.total - t.neto)}${fila("Precio unitario con IVA", t.total, 1)}</tbody></table>` +
     `<p style="margin-top:8px"><strong>Cómo leer este valor:</strong> ejecutar <strong>${a.unit === "gl" ? "el trabajo completo" : "1 " + esc(a.unit)}</strong> de esta partida cuesta <strong>${clp(t.neto)} neto</strong> (${clp(t.total)} con IVA). Incluye los recursos detallados, gastos generales y utilidad.${a.unit === "gl" ? "" : ` Para estimar el total, multiplique este valor por la cantidad de ${esc(a.unit)} a ejecutar.`}</p>` +
+    `<p class="uf-total" data-pesos="${t.total}" data-label="Precio unitario con IVA en UF"></p>` +
     (esEstimada(a) ? "<p><strong>Estimación sin cotizar. Verificar precios antes de usar.</strong></p>" : "");
   }
   window.htmlAPU = htmlAPU;
@@ -1127,8 +1130,9 @@ label:focus-within,button:focus-visible,input:focus-visible,select:focus-visible
       F.map(f => `<tr><td>${esc(f.a.code || "Propia")}</td><td>${esc(f.a.name)}${f.ej ? " (ejemplo)" : ""}${esEstimada(f.a) ? " (estimado sin cotizar)" : ""}</td><td>${esc(f.a.unit)}</td><td class="n">${f.cant.toLocaleString("es-CL")}</td><td class="n">${clp(f.pu)}</td><td class="n">${clp(f.pu * f.cant)}</td></tr>`).join("") +
       total("Neto", neto) + total(`IVA (${state.params.iva}%)`, iva) + total("Total", neto + iva) + "</tbody></table>" +
       [...new Set(F.map(f => f.a))].map(a => `<div class="salto">${htmlAPU(a)}</div>`).join("");
+    hoja.querySelector("table").insertAdjacentHTML("afterend", `<p class="uf-total" data-pesos="${neto + iva}"></p>`);
   }
-  window.addEventListener("beforeprint", armar);
+  window.addEventListener("beforeprint", () => { armar(); window.pintarUF?.(); });
   window.addEventListener("afterprint", () => { window.imprimirPresupuesto = false; });
   renderAll();
 })();
@@ -1195,7 +1199,12 @@ label:focus-within,button:focus-visible,input:focus-visible,select:focus-visible
     const ut = filas.length + 1; fila("Utilidad", t.ut, `E${cd}*C${ut}`, p.ut);
     const neto = fila("Precio unitario neto", t.neto, `E${cd}+E${gg}+E${ut}`, undefined, 5);
     const iva = filas.length + 1; fila("IVA", t.total - t.neto, `E${neto}*C${iva}`, p.iva);
-    fila("Precio unitario con IVA", t.total, `E${neto}+E${iva}`, undefined, 5);
+    const tot = fila("Precio unitario con IVA", t.total, `E${neto}+E${iva}`, undefined, 5);
+    const u = window.ufActual?.();
+    if (u) {
+      const r = add(T("Valor UF al " + u.fecha.split("-").reverse().join("-")), T(""), T(""), T(""), N(u.valor, 4));
+      add(T("Precio unitario con IVA en UF"), T(""), T(""), T(""), N(t.total / u.valor, 4, `E${tot}/E${r}`));
+    }
     return { xml: xmlFilas(filas), neto };
   }
   function xmlFilas(filas) {
@@ -1229,7 +1238,12 @@ label:focus-within,button:focus-visible,input:focus-visible,select:focus-visible
     const total = (txt, v, f, pct) => add(T(txt, 2), T("", 2), T("", 2), T("", 2), pct === undefined ? T("", 2) : N(pct / 100, 7), N(v, 5, f));
     const n = total("Neto", neto, `SUM(F${ini}:F${fin})`);
     const iva = total("IVA", neto * p.iva / 100, `F${n}*E${n + 1}`, p.iva);
-    total("Total", neto * (1 + p.iva / 100), `F${n}+F${iva}`);
+    const tot = total("Total", neto * (1 + p.iva / 100), `F${n}+F${iva}`);
+    const u = window.ufActual?.();
+    if (u) {
+      const r = add(T("Valor UF al " + u.fecha.split("-").reverse().join("-")), T(""), T(""), T(""), T(""), N(u.valor, 4));
+      add(T("Total con IVA en UF"), T(""), T(""), T(""), T(""), N(neto * (1 + p.iva / 100) / u.valor, 4, `F${tot}/F${r}`));
+    }
     if (estimado) add(T(""), T(Math.round(estimado / neto * 100) + "% del neto viene de partidas sin cotizar. No lo use como oferta."));
     return { nombre: "Presupuesto", xml: xmlFilas(filas), anchos: [12, 62, 8, 12, 14, 16], enlaces: enlaces.join("") };
   }
@@ -1275,7 +1289,7 @@ label:focus-within,button:focus-visible,input:focus-visible,select:focus-visible
       ...hojas.map((h, n) => [`xl/worksheets/sheet${n + 1}.xml`, `<worksheet ${ns} xmlns:r="${rel}"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><cols>${h.anchos.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join("")}</cols><sheetData>${h.xml}</sheetData>${h.enlaces ? `<hyperlinks>${h.enlaces}</hyperlinks>` : ""}<pageMargins left="0.5" right="0.5" top="0.6" bottom="0.6" header="0.3" footer="0.3"/><pageSetup paperSize="9" fitToHeight="0"/>${logo ? '<drawing r:id="rId1"/>' : ""}</worksheet>`])
     ]);
   }
-  const b = document.createElement("button"); b.type = "button"; b.textContent = "📊 Descargar APU en Excel";
+  const b = document.createElement("button"); b.type = "button"; b.textContent = "📊 Descargar Excel APU";
   document.getElementById("btnImprimirApu").after(b);
   const bajar = (partes, nombre) => {
     const l = document.createElement("a");
@@ -1473,7 +1487,7 @@ label:focus-within,button:focus-visible,input:focus-visible,select:focus-visible
     if (uf) caja.textContent = "UF al " + fecha(uf.fecha) + ": $" + cl(uf.valor) + (terminado && uf.fecha !== hoy() ? " (no se pudo obtener la de hoy)" : "");
     else caja.textContent = terminado ? "UF no disponible. Revisa tu conexión a internet." : "UF: consultando…";
     document.querySelectorAll(".uf-total").forEach(p => {
-      p.textContent = uf ? "Total con IVA en UF: " + cl(Number(p.dataset.pesos) / uf.valor) + " UF (UF al " + fecha(uf.fecha) + ")" : "";
+      p.textContent = uf ? (p.dataset.label || "Total con IVA en UF") + ": " + cl(Number(p.dataset.pesos) / uf.valor) + " UF (UF al " + fecha(uf.fecha) + ")" : "";
     });
   };
 
@@ -1493,6 +1507,8 @@ label:focus-within,button:focus-visible,input:focus-visible,select:focus-visible
     clearTimeout(reloj); consultando = false; pintar(true);
   };
 
+  window.pintarUF = () => pintar(!consultando);
+  window.ufActual = () => uf;
   if (lista) new MutationObserver(() => pintar(!consultando)).observe(lista, { childList: true });
   document.addEventListener("visibilitychange", () => { if (!document.hidden) consultar(); });
   consultar();
