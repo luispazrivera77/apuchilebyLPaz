@@ -119,7 +119,7 @@ td.num, th.num { text-align:right; font-variant-numeric:tabular-nums; }
           <div class="header-actions no-print">
             <button data-go="sec-simple">Calcular cuánto cuesta</button>
             <button data-go="sec-inversa">Ajustar con un presupuesto</button>
-            <button data-go="sec-detalle">Editar, duplicar o eliminar</button>
+            <button data-go="sec-detalle">Editar o duplicar</button>
             <button data-go="sec-recursos">Ver y agregar recursos</button>
             <button data-go="sec-resumen">Ver precio unitario</button>
           </div>
@@ -581,6 +581,7 @@ const esc = v => String(v ?? "").replace(/[&<>"]/g, c => "&#" + c.charCodeAt(0) 
 const clp = n => "$" + Math.round(n || 0).toLocaleString("es-CL");
 const esEstimada = a => /valor estimado/i.test(a.obs || "") && !a.ref;
 const aprox = n => n > 0 ? Number(n.toPrecision(2)) : 0;
+const esPropia = a => /^apu-\d{10,}$/.test(a.id);
 function toggleCard(header) { header.parentElement.classList.toggle("collapsed"); }
 const getActiveApu = () => state.apus.find(a => a.id === state.activeId) || state.apus[0];
 
@@ -688,7 +689,10 @@ $("btnNewApu").addEventListener("click", () => addApu({ name: "Nueva partida sin
 $("btnDuplicateApu").addEventListener("click", () => { const a = getActiveApu(); addApu({ ...structuredClone(a), name: a.name + " (Copia)" }); });
 $("btnDeleteApu").addEventListener("click", () => {
   if (state.apus.length <= 1) return alert("Debe quedar al menos una partida.");
-  if (!confirm("¿Eliminar la partida seleccionada?")) return;
+  if (!esPropia(getActiveApu())) return;
+  const enPres = (state.presupuesto || []).some(f => f.id === state.activeId);
+  if (!confirm("¿Eliminar la partida seleccionada?" + (enPres ? " También se quitará del presupuesto." : ""))) return;
+  state.presupuesto = (state.presupuesto || []).filter(f => f.id !== state.activeId);
   state.apus = state.apus.filter(a => a.id !== state.activeId);
   state.activeId = state.apus[0].id; saveState(); renderAll();
 });
@@ -984,6 +988,16 @@ label:focus-within,button:focus-visible,input:focus-visible,select:focus-visible
   const t = document.querySelector(".tour-balloon");
   if (t) { t.setAttribute("role", "dialog"); t.setAttribute("aria-labelledby", "tourTitle"); }
   document.addEventListener("keydown", e => { if (e.key === "Escape") endTour(); });
+})();
+</script>
+<script>
+(function () {
+  const antes = window.renderActiveApu;
+  window.renderActiveApu = function () {
+    antes();
+    document.getElementById("btnDeleteApu").style.display = esPropia(getActiveApu()) ? "" : "none";
+  };
+  renderAll();
 })();
 </script>
 </body>
