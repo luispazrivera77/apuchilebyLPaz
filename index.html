@@ -62,7 +62,7 @@ td.num, th.num { text-align:right; font-variant-numeric:tabular-nums; }
 .tour-balloon p { font-size:0.86rem; color:var(--text-muted); margin-bottom:12px; }
 .tour-footer { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; }
 .tour-step-badge { font-size:0.75rem; font-weight:700; color:var(--text-muted); }
-@media (max-width:900px) { .grid-main { grid-template-columns:1fr; } }
+@media (max-width:900px) { .grid-main { grid-template-columns:minmax(0,1fr); } }
 @media (max-width:640px) { .form-grid-4 { grid-template-columns:repeat(2,1fr) !important; } }
 @media print { .header-actions, .sidebar, .no-print, .tour-balloon, .tour-backdrop { display:none !important; } .grid-main { grid-template-columns:1fr; } body { background:#fff; color:#000; } }
 </style>
@@ -78,6 +78,12 @@ td.num, th.num { text-align:right; font-variant-numeric:tabular-nums; }
       <button id="btnImprimirApu">📄 Imprimir solo este APU</button>
       <button id="btnExportJson">⬇️ Exportar JSON</button>
       <label class="btn" style="margin:0">⬆️ Importar JSON<input id="inputImportJson" type="file" accept=".json" class="oculto" /></label>
+      <button type="button" class="ayuda-q no-print" style="align-self:center" aria-label="Qué hacen los botones de carga y descarga" aria-expanded="false" aria-controls="ayudaArchivos" title="¿Qué hacen los botones de carga y descarga?" onclick="const t=document.getElementById('ayudaArchivos');t.hidden=!t.hidden;this.setAttribute('aria-expanded',!t.hidden)">?</button>
+      <div id="ayudaArchivos" class="ayuda-txt" style="flex-basis:100%;max-width:560px" hidden>
+        <strong>⬇️ Exportar JSON:</strong> descarga un respaldo de tus partidas, parámetros, presupuesto y datos del informe (obra, mandante, logo, etc.).<br>
+        <strong>⬆️ Importar JSON:</strong> carga un respaldo creado con Exportar. <strong>Reemplaza lo que tienes ahora</strong>, así que exporta antes si quieres conservarlo.<br>
+        <strong>📊 Descargar APU en Excel:</strong> descarga la partida cargada para revisarla o compartirla. Ese archivo no se puede volver a importar.
+      </div>
     </div>
   </header>
   <div class="grid-main">
@@ -706,14 +712,14 @@ $("btnTheme").addEventListener("click", () => {
 });
 $("btnExportJson").addEventListener("click", () => {
   const a = document.createElement("a");
-  a.href = URL.createObjectURL(new Blob([JSON.stringify(state, null, 2)], { type: "application/json" }));
+  a.href = URL.createObjectURL(new Blob([JSON.stringify({ ...state, informe: window.datosInforme }, null, 2)], { type: "application/json" }));
   a.download = "respaldo_apu_chile.json"; a.click();
 });
 $("inputImportJson").addEventListener("change", async e => {
   try {
     const data = JSON.parse(await e.target.files[0].text());
     if (!data.apus || !data.apus.length) throw new Error("formato");
-    state = { ...state, ...data }; saveState(); applyState(); renderAll(); alert("Catálogo importado correctamente.");
+    const { informe, ...resto } = data; state = { ...state, ...resto }; if (informe) window.cargarInforme(informe); saveState(); applyState(); renderAll(); alert("Catálogo importado correctamente.");
   } catch { alert("El archivo JSON no es válido."); }
 });
 
@@ -1321,6 +1327,14 @@ label:focus-within,button:focus-visible,input:focus-visible,select:focus-visible
   });
   el("quitar").addEventListener("click", () => { delete datos.logo; el("logo").value = ""; mostrar(); guardar(); });
   mostrar();
+
+  // Restaura los datos del informe desde un respaldo (reemplaza los actuales)
+  window.cargarInforme = nuevo => {
+    Object.keys(datos).forEach(k => delete datos[k]);
+    campos.forEach(([k]) => { if (typeof nuevo[k] === "string") datos[k] = nuevo[k]; el(k).value = datos[k] || ""; });
+    if (typeof nuevo.logo === "string" && nuevo.logo.startsWith("data:image/")) datos.logo = nuevo.logo;
+    el("logo").value = ""; mostrar(); guardar();
+  };
 
   // Se ejecuta después de armar la hoja de impresión
   window.addEventListener("beforeprint", () => {
