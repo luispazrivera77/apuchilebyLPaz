@@ -76,7 +76,7 @@ td.num, th.num { text-align:right; font-variant-numeric:tabular-nums; }
       <button id="btnTheme">🌙 Tema oscuro</button>
       <button onclick="window.print()">🖨️ Imprimir / PDF</button>
       <button id="btnExportJson">⬇️ Exportar JSON</button>
-      <label class="btn" style="margin:0">⬆️ Importar JSON<input id="inputImportJson" type="file" accept=".json" style="display:none" /></label>
+      <label class="btn" style="margin:0">⬆️ Importar JSON<input id="inputImportJson" type="file" accept=".json" class="oculto" /></label>
     </div>
   </header>
   <div class="grid-main">
@@ -603,7 +603,10 @@ function loadState() {
   applyState();
 }
 
+const esDesgaste = i => i.desc === "Desgaste de herramientas menores";
+const moDirecta = a => a.items.reduce((s, i) => s + (i.type === "Mano de Obra" ? (Number(i.qty) || 0) * (Number(i.price) || 0) : 0), 0);
 function calcTotals(apu) {
+  apu.items.filter(esDesgaste).forEach(i => { i.qty = 1; i.price = 0.05 * moDirecta(apu); });
   const sum = { "Material": 0, "Mano de Obra": 0, "Maquinaria": 0, "Subcontrato": 0 };
   apu.items.forEach(it => sum[it.type] += (Number(it.qty) || 0) * (Number(it.price) || 0));
   const p = state.params;
@@ -652,6 +655,7 @@ function renderActiveApu() {
   $("apuName").value = apu.name;
   $("apuCategory").value = apu.category;
   $("apuUnit").value = apu.unit;
+  calcTotals(apu);
   $("itemsTableBody").innerHTML = apu.items.map((it, i) => `<tr><td>${esc(it.type)}</td><td>${esc(it.desc)}</td><td>${esc(it.unit)}</td>
     <td class="num">${Number(it.qty).toLocaleString("es-CL", { maximumFractionDigits: 4 })}</td><td class="num">${clp(it.price)}</td>
     <td class="num"><strong>${clp(it.qty * it.price)}</strong></td><td class="no-print"><button class="btn-danger btn-sm" onclick="removeItem(${i})">✕</button></td></tr>`).join("");
@@ -854,7 +858,13 @@ renderAll();
     rows.forEach((r, n) => {
       if (r.next === null) return;
       const items = a.items.filter(i => i.type === TYPES[n]);
-      if (r.now > 0) {
+      const d = n === 2 ? a.items.find(esDesgaste) : null;
+      if (d) {
+        const w = 0.05 * moDirecta(a), otros = items.filter(i => i !== d);
+        const suma = otros.reduce((s, i) => s + i.qty * i.price, 0), meta = Math.max(0, r.next - w);
+        if (suma > 0) otros.forEach(i => i.price *= meta / suma);
+        else if (meta > 0) a.items.push({ type: TYPES[n], desc: NAMES[n] + " según presupuesto", unit: "gl", qty: 1, price: meta });
+      } else if (r.now > 0) {
         const factor = r.next / r.now;
         // Mano de obra: cambia la cantidad de jornadas (rendimiento) y mantiene el sueldo
         if (n === 1) { items.forEach(i => i.qty *= factor); if (a.rend && factor > 0) a.rend /= factor; }
@@ -951,6 +961,29 @@ body.simple #sec-parametros,body.simple #sec-detalle,body.simple #sec-recursos,b
   };
   ["paramLS", "paramGG", "paramUT", "paramIVA"].forEach(id => g(id).addEventListener("input", pinta));
   pintaModo(); renderAll();
+})();
+</script>
+<style>
+.oculto{position:absolute;opacity:0;width:1px;height:1px}
+label:focus-within,button:focus-visible,input:focus-visible,select:focus-visible,.card-header:focus-visible,.apu-item:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+@media print{.card.collapsed .card-body{display:block!important}}
+</style>
+<script>
+(function () {
+  document.querySelectorAll(".card-header").forEach(h => {
+    const estado = () => h.setAttribute("aria-expanded", !h.parentElement.classList.contains("collapsed"));
+    h.tabIndex = 0; h.setAttribute("role", "button"); estado();
+    new MutationObserver(estado).observe(h.parentElement, { attributes: true, attributeFilter: ["class"] });
+    h.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggleCard(h); } });
+  });
+  document.querySelectorAll("label:not([for])").forEach(l => {
+    if (l.querySelector("input,select")) return;
+    const c = l.parentElement.querySelector("input,select,textarea");
+    if (c && c.id) l.htmlFor = c.id;
+  });
+  const t = document.querySelector(".tour-balloon");
+  if (t) { t.setAttribute("role", "dialog"); t.setAttribute("aria-labelledby", "tourTitle"); }
+  document.addEventListener("keydown", e => { if (e.key === "Escape") endTour(); });
 })();
 </script>
 </body>
