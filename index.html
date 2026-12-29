@@ -1060,6 +1060,7 @@ label:focus-within,button:focus-visible,input:focus-visible,select:focus-visible
     <tr><th>Rendimiento</th><td>${a.rend ? Number(a.rend).toLocaleString("es-CL", { maximumFractionDigits: 2 }) + " " + esc(a.unit) + "/día" : "—"}</td><th>Fecha impresión</th><td>${new Date().toLocaleDateString("es-CL")}</td></tr></table><br>
     <table><thead><tr><th>Descripción</th><th>Un.</th><th class="n">Cantidad</th><th class="n">P. unitario</th><th class="n">Subtotal</th></tr></thead><tbody>${cuerpo}
     ${fila("Costo directo", t.cd, 1)}${fila(`Gastos generales (${p.gg}%)`, t.gg)}${fila(`Utilidad (${p.ut}%)`, t.ut)}${fila("Precio unitario neto", t.neto, 1)}${fila(`IVA (${p.iva}%)`, t.total - t.neto)}${fila("Precio unitario con IVA", t.total, 1)}</tbody></table>` +
+    `<p style="margin-top:8px"><strong>Cómo leer este valor:</strong> ejecutar <strong>${a.unit === "gl" ? "el trabajo completo" : "1 " + esc(a.unit)}</strong> de esta partida cuesta <strong>${clp(t.neto)} neto</strong> (${clp(t.total)} con IVA). Incluye los recursos detallados, gastos generales y utilidad.${a.unit === "gl" ? "" : ` Para estimar el total, multiplique este valor por la cantidad de ${esc(a.unit)} a ejecutar.`}</p>` +
     (esEstimada(a) ? "<p><strong>Estimación sin cotizar. Verificar precios antes de usar.</strong></p>" : "");
   }
   window.addEventListener("beforeprint", armar);
