@@ -72,6 +72,7 @@ td.num, th.num { text-align:right; font-variant-numeric:tabular-nums; }
   <header>
     <div class="brand"><div class="brand-icon">📐</div><div><h1>Asistente Web de APU</h1><p>Análisis de Precios Unitarios — Construcción Chile</p></div></div>
     <div class="header-actions">
+      <div id="ufHoy" role="status" style="flex-basis:100%;font-weight:600">UF: consultando…</div>
       <button id="btnStartTour" class="btn-primary">💡 Guía paso a paso</button>
       <button id="btnTheme">🌙 Tema oscuro</button>
       <button id="btnImprimir">🖨️ Imprimir / PDF</button>
@@ -968,7 +969,7 @@ body.simple #sec-parametros,body.simple #sec-detalle,body.simple #sec-recursos,b
     g("pLista").innerHTML = !F.length ? "<p>Aún no hay partidas. Elige una, escribe la cantidad y agrégala.</p>" :
       `<table><thead><tr><th>Partida</th><th class="num">Cantidad</th><th class="num">P. unitario</th><th class="num">Subtotal</th><th></th></tr></thead><tbody>` +
       F.map(f => `<tr><td>${esEstimada(f.a) ? "⚠ " : ""}${esc(f.a.code)} ${esc(f.a.name)}</td><td class="num"><input type="number" min="0" step="any" data-c="${f.i}" value="${f.cant}" aria-label="Cantidad" style="width:90px"> ${esc(f.a.unit)}</td><td class="num">${clp(f.pu)}</td><td class="num">${clp(f.sub)}</td><td><button type="button" class="btn-danger btn-sm" data-q="${f.i}" aria-label="Quitar">✕</button></td></tr>`).join("") +
-      `</tbody></table><p>Neto: <strong>${clp(neto)}</strong>. IVA: ${clp(neto * state.params.iva / 100)}. Total: <strong>${clp(neto * (1 + state.params.iva / 100))}</strong></p>` +
+      `</tbody></table><p>Neto: <strong>${clp(neto)}</strong>. IVA: ${clp(neto * state.params.iva / 100)}. Total: <strong>${clp(neto * (1 + state.params.iva / 100))}</strong></p><p class="uf-total" data-pesos="${neto * (1 + state.params.iva / 100)}"></p>` +
       (est ? `<p class="aviso">⚠ ${Math.round(est / neto * 100)}% del neto viene de partidas sin cotizar. No lo uses como oferta.</p>` : "");
   }
   // Ejemplo precargado: se agrega una sola vez y solo si el presupuesto está vacío
@@ -1454,6 +1455,47 @@ label:focus-within,button:focus-visible,input:focus-visible,select:focus-visible
   const pintar = () => refs.forEach(r => r.textContent = "Partida cargada: " + origen.textContent);
   new MutationObserver(pintar).observe(origen, { childList: true, characterData: true, subtree: true });
   pintar();
+})();
+</script>
+<script>
+// Valor UF del día (mindicador.cl). Se guarda el último obtenido por si no hay internet.
+(function () {
+  const CLAVE = "asistente_apu_uf";
+  const caja = document.getElementById("ufHoy"), lista = document.getElementById("pLista");
+  const hoy = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Santiago", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+  const valida = u => u && /^\d{4}-\d{2}-\d{2}$/.test(u.fecha) && Number.isFinite(u.valor) && u.valor > 0;
+  const cl = (n) => n.toLocaleString("es-CL", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const fecha = f => f.split("-").reverse().join("-");
+  let uf = null, consultando = false;
+  try { const g = JSON.parse(localStorage.getItem(CLAVE)); if (valida(g)) uf = g; } catch (e) {}
+
+  const pintar = (terminado) => {
+    if (uf) caja.textContent = "UF al " + fecha(uf.fecha) + ": $" + cl(uf.valor) + (terminado && uf.fecha !== hoy() ? " (no se pudo obtener la de hoy)" : "");
+    else caja.textContent = terminado ? "UF no disponible. Revisa tu conexión a internet." : "UF: consultando…";
+    document.querySelectorAll(".uf-total").forEach(p => {
+      p.textContent = uf ? "Total con IVA en UF: " + cl(Number(p.dataset.pesos) / uf.valor) + " UF (UF al " + fecha(uf.fecha) + ")" : "";
+    });
+  };
+
+  const consultar = async () => {
+    if (consultando || (uf && uf.fecha === hoy())) return pintar(true);
+    consultando = true; pintar(false);
+    const corte = new AbortController(), reloj = setTimeout(() => corte.abort(), 10000);
+    try {
+      const r = await fetch("https://mindicador.cl/api/uf", { signal: corte.signal });
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      // La más reciente que no sea posterior a hoy
+      const dia = hoy();
+      const nueva = (await r.json()).serie.map(x => ({ fecha: String(x.fecha).slice(0, 10), valor: x.valor }))
+        .filter(x => valida(x) && x.fecha <= dia).sort((a, b) => b.fecha.localeCompare(a.fecha))[0];
+      if (nueva) { uf = nueva; try { localStorage.setItem(CLAVE, JSON.stringify(uf)); } catch (e) {} }
+    } catch (e) { console.warn("No se pudo obtener la UF:", e); }
+    clearTimeout(reloj); consultando = false; pintar(true);
+  };
+
+  if (lista) new MutationObserver(() => pintar(!consultando)).observe(lista, { childList: true });
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) consultar(); });
+  consultar();
 })();
 </script>
 </body>
