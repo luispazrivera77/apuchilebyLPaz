@@ -924,23 +924,32 @@ body.simple #sec-parametros,body.simple #sec-detalle,body.simple #sec-recursos,b
   pres.innerHTML = `<div class="card-header" onclick="toggleCard(this)"><h2>🧾 Presupuesto de la obra</h2><span class="chevron">▼</span></div>
   <div class="card-body"><label for="pCant">Cantidad de la partida cargada (<span id="pUn"></span>)</label>
   <input id="pCant" type="number" min="0" step="any"><button id="pAdd" type="button" class="btn-primary btn-sm">Agregar al presupuesto</button>
+  <div id="pEj" hidden><p class="aviso">Estas filas son un ejemplo, no son de tu obra. Bórralo antes de armar tu presupuesto.</p><button id="pBorrarEj" type="button" class="btn-danger btn-sm">Borrar ejemplo</button></div>
   <div class="table-wrap" id="pLista"></div><button id="pCsv" type="button" class="btn-sm">Descargar para Excel (CSV)</button></div>`;
   aviso.closest(".card").after(pres);
 
   const filas = () => (state.presupuesto || []).map((f, i) => {
     const a = state.apus.find(x => x.id === f.id); if (!a) return null;
     const pu = Math.round(calcTotals(a).neto);
-    return { i, a, cant: f.cant, pu, sub: pu * f.cant };
+    return { i, a, cant: f.cant, ej: f.ej, pu, sub: pu * f.cant };
   }).filter(Boolean);
   function pinta() {
     const F = filas(), neto = F.reduce((s, f) => s + f.sub, 0), est = F.filter(f => esEstimada(f.a)).reduce((s, f) => s + f.sub, 0);
     g("pCsv").disabled = !F.length;
+    g("pEj").hidden = !F.some(f => f.ej);
     g("pLista").innerHTML = !F.length ? "<p>Aún no hay partidas. Elige una, escribe la cantidad y agrégala.</p>" :
       `<table><thead><tr><th>Partida</th><th class="num">Cantidad</th><th class="num">P. unitario</th><th class="num">Subtotal</th><th></th></tr></thead><tbody>` +
       F.map(f => `<tr><td>${esEstimada(f.a) ? "⚠ " : ""}${esc(f.a.code)} ${esc(f.a.name)}</td><td class="num">${f.cant.toLocaleString("es-CL")} ${esc(f.a.unit)}</td><td class="num">${clp(f.pu)}</td><td class="num">${clp(f.sub)}</td><td><button type="button" class="btn-danger btn-sm" data-q="${f.i}" aria-label="Quitar">✕</button></td></tr>`).join("") +
       `</tbody></table><p>Neto: <strong>${clp(neto)}</strong>. IVA: ${clp(neto * state.params.iva / 100)}. Total: <strong>${clp(neto * (1 + state.params.iva / 100))}</strong></p>` +
       (est ? `<p class="aviso">⚠ ${Math.round(est / neto * 100)}% del neto viene de partidas sin cotizar. No lo uses como oferta.</p>` : "");
   }
+  // Ejemplo precargado: se agrega una sola vez y solo si el presupuesto está vacío
+  if (!state.ejemploCargado && !(state.presupuesto || []).length) {
+    state.presupuesto = [["apu-01.07", 20], ["apu-06.01", 20], ["apu-07.08", 40]]
+      .filter(([id]) => state.apus.some(a => a.id === id)).map(([id, cant]) => ({ id, cant, ej: true }));
+  }
+  state.ejemploCargado = true; saveState();
+  g("pBorrarEj").onclick = () => { state.presupuesto = state.presupuesto.filter(f => !f.ej); saveState(); pinta(); };
   g("pAdd").onclick = () => {
     const cant = Number(g("pCant").value); if (!(cant > 0)) return g("pCant").focus();
     (state.presupuesto ||= []).push({ id: getActiveApu().id, cant }); g("pCant").value = ""; saveState(); pinta();
@@ -1241,13 +1250,72 @@ label:focus-within,button:focus-visible,input:focus-visible,select:focus-visible
     b.onclick = () => main.querySelectorAll(".card > .card-header").forEach(h => h.parentElement.classList.toggle("collapsed", cerrar));
     barra.append(b);
   });
-  // Guía > partida > cálculo > datos > recursos > precio > ajuste > presupuesto > informe
-  [g("sec-guia"), barra, g("sec-cargada"), g("sec-simple"), g("sec-detalle"), g("sec-recursos"),
-   g("sec-resumen"), g("sec-inversa"), g("pres"), g("sec-informe")].forEach(e => { if (e) main.append(e); });
+  // Datos del informe > guía > partida > cálculo > datos > recursos > precio > ajuste > presupuesto
+  [g("sec-informe"), g("sec-guia"), barra, g("sec-cargada"), g("sec-simple"), g("sec-detalle"), g("sec-recursos"),
+   g("sec-resumen"), g("sec-inversa"), g("pres")].forEach(e => { if (e) main.append(e); });
   // Los accesos rápidos siguen el mismo orden
   const atajos = document.querySelector("#sec-cargada .header-actions");
   ["sec-simple", "sec-detalle", "sec-recursos", "sec-resumen", "sec-inversa"].forEach(id => {
     const b = atajos.querySelector('[data-go="' + id + '"]'); if (b) atajos.append(b);
+  });
+})();
+</script>
+<style>
+.ayuda-q{width:18px;height:18px;padding:0;margin-left:6px;border-radius:50%;font-size:0.72rem;line-height:1;vertical-align:middle}
+.ayuda-txt{display:block;font-size:0.78rem;font-weight:400;color:var(--text-muted);background:var(--accent-soft);border-radius:8px;padding:6px 8px;margin:4px 0}
+.ayuda-txt[hidden]{display:none}
+.nota{margin-bottom:12px;padding:8px 10px;background:var(--accent-soft);border-radius:9px;font-size:0.85rem}
+.nota summary{cursor:pointer;font-weight:600}
+.nota p{margin-top:6px}
+@media print{.ayuda-q,.ayuda-txt,.nota{display:none!important}}
+</style>
+<script>
+// Notas de recomendación por módulo y botones "?" de aclaración
+(function () {
+  const g = id => document.getElementById(id);
+  // módulo: [qué necesitas, qué obtienes, recomendación]
+  const NOTAS = {
+    "sec-catalogo": ["El nombre o capítulo del trabajo.", "La partida cargada en el panel de trabajo.", "Antes de crear una partida nueva, busca una parecida y duplícala."],
+    "sec-parametros": ["Tus porcentajes de leyes sociales, gastos generales, utilidad e IVA.", "Precios recalculados en todo el catálogo.", "Revísalos antes de entregar un presupuesto, porque cambian todos los totales."],
+    "sec-informe": ["Obra, ubicación, mandante, responsable, fecha y logo.", "Un encabezado para la impresión o PDF.", "Complétalos antes de exportar y confirma la fecha."],
+    "sec-simple": ["Solo la cantidad de trabajo, en la unidad indicada.", "Un total aproximado con IVA y su desglose.", "Mide en terreno. El cálculo no agrega pérdidas por tu cuenta."],
+    "sec-detalle": ["Nombre, capítulo y unidad de la partida.", "Una partida identificada correctamente.", "Si vas a hacer una variante, duplica primero para conservar la original."],
+    "sec-recursos": ["Descripción, unidad, cantidad y precio de cada recurso.", "El costo de hacer una unidad del trabajo.", "Ingresa cantidades por 1 unidad de la partida, no por toda la obra."],
+    "sec-resumen": ["Recursos y parámetros ya revisados.", "Costo directo, precio unitario neto y total con IVA.", "Si la partida dice que es una estimación, cotiza antes de usar el precio."],
+    "sec-inversa": ["Un presupuesto real de esta partida y la cantidad que cubre.", "El precio unitario ajustado a esos montos.", "Indica bien si los montos incluyen IVA, leyes sociales, gastos generales y utilidad."],
+    "pres": ["Elegir cada partida y escribir su cantidad.", "Neto, IVA, total y un archivo para Excel.", "Borra el ejemplo antes de armar tu presupuesto."]
+  };
+  Object.entries(NOTAS).forEach(([id, [pide, da, consejo]]) => {
+    const cuerpo = document.querySelector("#" + id + " .card-body"); if (!cuerpo) return;
+    const d = document.createElement("details"); d.className = "nota no-print";
+    d.innerHTML = "<summary>💡 Recomendación</summary><p><strong>Se necesita:</strong> " + pide + "</p><p><strong>Obtienes:</strong> " + da + "</p><p><strong>Consejo:</strong> " + consejo + "</p>";
+    cuerpo.prepend(d);
+  });
+
+  const AYUDA = {
+    filterChapter: "Muestra solo las partidas de un capítulo.", searchApu: "Escribe parte del nombre del trabajo.", sortApu: "Cambia el orden de la lista, no los datos.",
+    paramLS: "Costos del empleador que se suman a la mano de obra.", paramGG: "Porcentaje sobre el costo directo para administrar la obra.", paramUT: "Ganancia, como porcentaje del costo directo.", paramIVA: "Impuesto que se suma al precio neto.",
+    inf_obra: "Nombre con que aparecerá en el informe.", inf_ubicacion: "Dirección o lugar de la obra.", inf_mandante: "Quien encarga la obra.", inf_autor: "Quien prepara el presupuesto.", inf_fecha: "Fecha que se mostrará en el informe.", inf_logo: "Imagen opcional para el encabezado.",
+    simpleQty: "Cantidad total, en la unidad de la partida.",
+    apuName: "Describe el trabajo y sus medidas principales.", apuCategory: "Grupo al que pertenece la partida.", apuUnit: "Unidad en que se mide y se paga.",
+    itemType: "Material, mano de obra, maquinaria o subcontrato.", itemDesc: "Qué se compra, arrienda o contrata.", itemUnit: "Unidad del recurso, por ejemplo kg, hh o un.", itemQty: "Cuánto se usa para 1 unidad de la partida.", itemPrice: "Precio en pesos de 1 unidad del recurso, sin IVA.",
+    invQty: "Cuántas unidades de la partida cubre ese presupuesto.", invSource: "De dónde salió el dato y de cuándo es.", inv0: "Suma de materiales para la cantidad indicada.", inv1: "Suma de mano de obra para la cantidad indicada.", inv2: "Suma de equipos y herramientas.", inv3: "Suma de trabajos contratados a terceros.", invLS: "Evita sumar las leyes sociales dos veces.", invIva: "Si incluyen IVA, indícalo para no sumarlo dos veces.", invGG: "Indica si los montos ya traen esos recargos.",
+    pCant: "Cantidad de la partida cargada que tiene la obra."
+  };
+  const boton = (destino, texto, despues) => {
+    const b = document.createElement("button"), t = document.createElement("span");
+    b.type = "button"; b.className = "ayuda-q no-print"; b.textContent = "?";
+    b.setAttribute("aria-label", "Aclaración"); b.setAttribute("aria-expanded", "false"); b.title = texto;
+    t.className = "ayuda-txt no-print"; t.textContent = texto; t.hidden = true;
+    b.onclick = e => { e.preventDefault(); t.hidden = !t.hidden; b.setAttribute("aria-expanded", !t.hidden); };
+    destino.append(b); despues.after(t);
+  };
+  Object.entries(AYUDA).forEach(([id, texto]) => {
+    const l = document.querySelector('label[for="' + id + '"]'); if (l) boton(l, texto, l);
+  });
+  const KPI = { kpiMat: "Suma de materiales por unidad.", kpiMO: "Mano de obra con leyes sociales.", kpiMaq: "Equipos y herramientas por unidad.", kpiSub: "Trabajos de terceros por unidad.", kpiCD: "Materiales, mano de obra, equipos y subcontratos.", kpiGG: "Porcentaje sobre el costo directo.", kpiUT: "Porcentaje sobre el costo directo.", kpiNeto: "Costo directo más gastos generales y utilidad.", kpiTotal: "Precio neto más IVA." };
+  Object.entries(KPI).forEach(([id, texto]) => {
+    const v = g(id); if (v) boton(v.previousElementSibling, texto, v);
   });
 })();
 </script>
