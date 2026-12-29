@@ -1565,9 +1565,11 @@ label:focus-within,button:focus-visible,input:focus-visible,select:focus-visible
     };
     lista.onclick = e => { const b = e.target.closest("button"); if (b) abrir(state.apus.find(a => a.id === b.dataset.id)); };
     $m("mPres").onclick = previa;
-    $m("mFull").onclick = () => { M.hidden = true; document.body.style.overflow = ""; renderAll(); window.pintarPresupuesto?.(); $m("mVolver").hidden = false; };
+    $m("mFull").onclick = completa;
     q.focus();
   }
+
+  function completa() { M.hidden = true; document.body.style.overflow = ""; renderAll(); window.pintarPresupuesto?.(); $m("mVolver").hidden = false; window.scrollTo(0, 0); }
 
   function abrir(a) { d = structuredClone(a); calcTotals(d); original = JSON.stringify(d); editor(); }
 
@@ -1627,11 +1629,17 @@ label:focus-within,button:focus-visible,input:focus-visible,select:focus-visible
     vista("editando", `<div class="barra"><button id="mSeguir">Volver al buscador</button></div><h2>Presupuesto</h2>` + (F.length ?
       `<div style="overflow-x:auto"><table><tr><th>Partida</th><th>Cantidad</th><th class="num">P. unitario</th><th class="num">Subtotal</th><th></th></tr>${F.map((f, i) => `<tr><td>${esc(f.a.name)}${esEstimada(f.a) ? " (estimado sin cotizar)" : ""}</td><td>${f.cant.toLocaleString("es-CL")} ${esc(f.a.unit)}</td><td class="num">${clp(f.pu)}</td><td class="num">${clp(f.pu * f.cant)}</td><td><button data-q="${i}" aria-label="Quitar">✕</button></td></tr>`).join("")}</table></div>
        <p class="total">Neto ${clp(neto)}<br>IVA ${clp(total - neto)}<br>Total ${clp(total)}</p><p class="uf-total total" data-pesos="${total}"></p>
-       <div class="barra"><button id="mPdf" class="btn-primary">🖨️ Imprimir / PDF presupuesto</button><button id="mXlsx">📊 Descargar Excel presupuesto</button></div>`
+       <div class="barra"><button id="mEditar">✏️ Editar presupuesto</button><button id="mPdf" class="btn-primary">🖨️ Imprimir / PDF presupuesto</button><button id="mXlsx">📊 Descargar Excel presupuesto</button></div>`
       : "<p>El presupuesto está vacío. Busca una partida e inclúyela.</p>"));
     window.pintarUF?.();
     $m("mSeguir").onclick = inicio;
     if (!F.length) return;
+    $m("mEditar").onclick = () => {
+      completa();
+      const card = $m("pLista").closest(".card");
+      card?.classList.remove("collapsed");
+      (card || $m("pLista")).scrollIntoView({ block: "start" });
+    };
     $m("mPdf").onclick = () => { window.imprimirPresupuesto = true; window.print(); };
     $m("mXlsx").onclick = () => $m("pXlsx").click();
     V.querySelector("table").onclick = e => { const i = e.target.dataset.q; if (i === undefined) return; const L = reales(); L.splice(Number(i), 1); state.presupuesto = L; saveState(); window.pintarPresupuesto?.(); previa(); };
