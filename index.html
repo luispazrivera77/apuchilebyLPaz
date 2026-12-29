@@ -697,7 +697,103 @@ $("tourBackdrop").addEventListener("click", endTour);
 loadState();
 renderAll();
 </script>
-<!-- AYUDA PARA PRINCIPIANTES: pegar justo antes de </body> -->
+<!-- AYUDA PARA PRINCIPIANTES: pegar justo antes de <!-- INGENIERÍA INVERSA: del presupuesto real al precio unitario -->
+<script>
+(function () {
+  const el = document.createElement("div");
+  el.className = "card"; el.id = "sec-inversa";
+  el.innerHTML = `<div class="card-header" onclick="toggleCard(this)"><h2>🔁 Ajustar con un presupuesto real</h2><span class="chevron">▼</span></div>
+  <div class="card-body">
+    <p>Ingresa el detalle presupuestado <strong>solo para esta partida</strong>. Deja en blanco lo que no conozcas: no se modifica.</p>
+    <div class="form-grid">
+      <div><label for="invQty">Cantidad que cubre (<span id="invUnit"></span>)</label><input id="invQty" type="number" min="0" step="any"></div>
+      <div><label for="invSource">Origen y fecha</label><input id="invSource" type="text" placeholder="Ej: Obra X, marzo 2026"></div>
+      <div><label for="inv0">Total materiales ($)</label><input id="inv0" type="number" min="0"></div>
+      <div><label for="inv1">Total mano de obra ($)</label><input id="inv1" type="number" min="0"></div>
+      <div><label for="inv2">Total equipos y herramientas ($)</label><input id="inv2" type="number" min="0"></div>
+      <div><label for="inv3">Total subcontratos ($)</label><input id="inv3" type="number" min="0"></div>
+      <div><label for="invLS">¿La mano de obra incluye leyes sociales?</label><select id="invLS"><option value="1">Sí</option><option value="0">No</option></select></div>
+      <div><label for="invIva">¿Los montos incluyen IVA?</label><select id="invIva"><option value="0">No</option><option value="1">Sí</option></select></div>
+      <div><label for="invGG">¿Incluyen gastos generales y utilidad?</label><select id="invGG"><option value="0">No</option><option value="1">Sí</option></select></div>
+    </div>
+    <div class="table-wrap" id="invResult"></div>
+    <button id="invApply" class="btn-primary btn-sm">Aplicar a la partida</button>
+    <button id="invUndo" class="btn-sm">Volver al valor original</button>
+  </div>`;
+  document.getElementById("sec-detalle").before(el);
+  const g = id => document.getElementById(id);
+  const TYPES = ["Material", "Mano de Obra", "Maquinaria", "Subcontrato"];
+  const NAMES = ["Materiales", "Mano de obra", "Equipos y herramientas", "Subcontratos"];
+
+  // Compara, por componente, el costo unitario actual con el del presupuesto
+  function derive() {
+    const q = Number(g("invQty").value), p = state.params, a = getActiveApu(), t = calcTotals(a);
+    const actual = [t.mat, t.moConLS, t.maq, t.sub];
+    return actual.map((now, n) => {
+      const raw = g("inv" + n).value;
+      if (raw === "" || !(q > 0) || Number(raw) < 0) return { now, next: null };
+      let next = Number(raw) / q;
+      if (g("invIva").value === "1") next /= 1 + p.iva / 100;
+      if (g("invGG").value === "1") next /= (1 + p.gg / 100) * (1 + p.ut / 100);
+      if (n === 1 && g("invLS").value === "0") next *= 1 + p.ls / 100;
+      return { now, next };
+    });
+  }
+  function preview() {
+    const a = getActiveApu(), rows = derive(), filled = rows.some(r => r.next !== null);
+    g("invApply").disabled = !filled;
+    g("invUndo").disabled = !a.ref;
+    const dif = r => r.next === null ? "sin cambio" : r.now > 0 ? (r.next >= r.now ? "+" : "") + ((r.next / r.now - 1) * 100).toFixed(1) + "%" : "nuevo";
+    const after = rows.reduce((s, r) => s + (r.next === null ? r.now : r.next), 0);
+    const before = rows.reduce((s, r) => s + r.now, 0);
+    let html = `<table><thead><tr><th>Por ${String(a.unit).replace(/</g, "&lt;")}</th><th class="num">Actual</th><th class="num">Presupuesto</th><th class="num">Diferencia</th></tr></thead><tbody>` +
+      rows.map((r, n) => `<tr><td>${NAMES[n]}</td><td class="num">${clp(r.now)}</td><td class="num">${r.next === null ? "—" : clp(r.next)}</td><td class="num">${dif(r)}${r.next !== null && r.now > 0 && Math.abs(r.next / r.now - 1) > 0.25 ? " ⚠️" : ""}</td></tr>`).join("") +
+      `<tr><td><strong>Costo directo</strong></td><td class="num">${clp(before)}</td><td class="num"><strong>${clp(after)}</strong></td><td></td></tr></tbody></table>`;
+    if (a.ref) html += `<p>✅ Ajustada con: ${String(a.ref.source || "presupuesto sin nombre").replace(/</g, "&lt;")}</p>`;
+    g("invResult").innerHTML = html;
+  }
+  g("invApply").onclick = () => {
+    const a = getActiveApu(), rows = derive(), p = state.params;
+    const base = a.ref ? a.ref.base : structuredClone(a.items);      // se guarda el original
+    const rend = a.ref && a.ref.rend !== undefined ? a.ref.rend : a.rend;
+    rows.forEach((r, n) => {
+      if (r.next === null) return;
+      const items = a.items.filter(i => i.type === TYPES[n]);
+      if (r.now > 0) {
+        const factor = r.next / r.now;
+        // Mano de obra: cambia la cantidad de jornadas (rendimiento) y mantiene el sueldo
+        if (n === 1) { items.forEach(i => i.qty *= factor); if (a.rend && factor > 0) a.rend /= factor; }
+        else items.forEach(i => i.price *= factor);
+      } else if (r.next > 0) {
+        const price = n === 1 ? r.next / (1 + p.ls / 100) : r.next;
+        a.items.push({ type: TYPES[n], desc: NAMES[n] + " según presupuesto", unit: "gl", qty: 1, price });
+      }
+    });
+    a.ref = { base, rend, source: g("invSource").value };
+    saveState(); renderAll();
+  };
+  g("invUndo").onclick = () => {
+    const a = getActiveApu();
+    a.items = a.ref.base; if (a.ref.rend !== undefined) a.rend = a.ref.rend; delete a.ref;
+    saveState(); renderAll();
+  };
+  el.addEventListener("input", preview);
+  el.addEventListener("change", preview);
+
+  let shown = "";
+  const previous = window.renderActiveApu;
+  window.renderActiveApu = function () {
+    previous();
+    const a = getActiveApu();
+    if (shown !== a.id) { shown = a.id; ["invQty", "invSource", "inv0", "inv1", "inv2", "inv3"].forEach(id => g(id).value = ""); }
+    g("invUnit").textContent = a.unit;
+    preview();
+  };
+  ["paramGG", "paramUT", "paramIVA", "paramLS"].forEach(id => g(id).addEventListener("input", preview));
+  renderAll();
+})();
+</script>
+</body> -->
 <script>
 (function () {
   const card = (title, body, closed) => `<div class="card-header" onclick="toggleCard(this)"><h2>${title}</h2><span class="chevron">▼</span></div><div class="card-body">${body}</div>`;
@@ -745,6 +841,102 @@ renderAll();
   window.renderActiveApu = function () { original(); explain(); };
   document.getElementById("simpleQty").addEventListener("input", explain);
   ["paramLS", "paramGG", "paramUT", "paramIVA"].forEach(id => document.getElementById(id).addEventListener("input", explain));
+  renderAll();
+})();
+</script>
+<!-- INGENIERÍA INVERSA: del presupuesto real al precio unitario -->
+<script>
+(function () {
+  const el = document.createElement("div");
+  el.className = "card"; el.id = "sec-inversa";
+  el.innerHTML = `<div class="card-header" onclick="toggleCard(this)"><h2>🔁 Ajustar con un presupuesto real</h2><span class="chevron">▼</span></div>
+  <div class="card-body">
+    <p>Ingresa el detalle presupuestado <strong>solo para esta partida</strong>. Deja en blanco lo que no conozcas: no se modifica.</p>
+    <div class="form-grid">
+      <div><label for="invQty">Cantidad que cubre (<span id="invUnit"></span>)</label><input id="invQty" type="number" min="0" step="any"></div>
+      <div><label for="invSource">Origen y fecha</label><input id="invSource" type="text" placeholder="Ej: Obra X, marzo 2026"></div>
+      <div><label for="inv0">Total materiales ($)</label><input id="inv0" type="number" min="0"></div>
+      <div><label for="inv1">Total mano de obra ($)</label><input id="inv1" type="number" min="0"></div>
+      <div><label for="inv2">Total equipos y herramientas ($)</label><input id="inv2" type="number" min="0"></div>
+      <div><label for="inv3">Total subcontratos ($)</label><input id="inv3" type="number" min="0"></div>
+      <div><label for="invLS">¿La mano de obra incluye leyes sociales?</label><select id="invLS"><option value="1">Sí</option><option value="0">No</option></select></div>
+      <div><label for="invIva">¿Los montos incluyen IVA?</label><select id="invIva"><option value="0">No</option><option value="1">Sí</option></select></div>
+      <div><label for="invGG">¿Incluyen gastos generales y utilidad?</label><select id="invGG"><option value="0">No</option><option value="1">Sí</option></select></div>
+    </div>
+    <div class="table-wrap" id="invResult"></div>
+    <button id="invApply" class="btn-primary btn-sm">Aplicar a la partida</button>
+    <button id="invUndo" class="btn-sm">Volver al valor original</button>
+  </div>`;
+  document.getElementById("sec-detalle").before(el);
+  const g = id => document.getElementById(id);
+  const TYPES = ["Material", "Mano de Obra", "Maquinaria", "Subcontrato"];
+  const NAMES = ["Materiales", "Mano de obra", "Equipos y herramientas", "Subcontratos"];
+
+  // Compara, por componente, el costo unitario actual con el del presupuesto
+  function derive() {
+    const q = Number(g("invQty").value), p = state.params, a = getActiveApu(), t = calcTotals(a);
+    const actual = [t.mat, t.moConLS, t.maq, t.sub];
+    return actual.map((now, n) => {
+      const raw = g("inv" + n).value;
+      if (raw === "" || !(q > 0) || Number(raw) < 0) return { now, next: null };
+      let next = Number(raw) / q;
+      if (g("invIva").value === "1") next /= 1 + p.iva / 100;
+      if (g("invGG").value === "1") next /= (1 + p.gg / 100) * (1 + p.ut / 100);
+      if (n === 1 && g("invLS").value === "0") next *= 1 + p.ls / 100;
+      return { now, next };
+    });
+  }
+  function preview() {
+    const a = getActiveApu(), rows = derive(), filled = rows.some(r => r.next !== null);
+    g("invApply").disabled = !filled;
+    g("invUndo").disabled = !a.ref;
+    const dif = r => r.next === null ? "sin cambio" : r.now > 0 ? (r.next >= r.now ? "+" : "") + ((r.next / r.now - 1) * 100).toFixed(1) + "%" : "nuevo";
+    const after = rows.reduce((s, r) => s + (r.next === null ? r.now : r.next), 0);
+    const before = rows.reduce((s, r) => s + r.now, 0);
+    let html = `<table><thead><tr><th>Por ${String(a.unit).replace(/</g, "&lt;")}</th><th class="num">Actual</th><th class="num">Presupuesto</th><th class="num">Diferencia</th></tr></thead><tbody>` +
+      rows.map((r, n) => `<tr><td>${NAMES[n]}</td><td class="num">${clp(r.now)}</td><td class="num">${r.next === null ? "—" : clp(r.next)}</td><td class="num">${dif(r)}${r.next !== null && r.now > 0 && Math.abs(r.next / r.now - 1) > 0.25 ? " ⚠️" : ""}</td></tr>`).join("") +
+      `<tr><td><strong>Costo directo</strong></td><td class="num">${clp(before)}</td><td class="num"><strong>${clp(after)}</strong></td><td></td></tr></tbody></table>`;
+    if (a.ref) html += `<p>✅ Ajustada con: ${String(a.ref.source || "presupuesto sin nombre").replace(/</g, "&lt;")}</p>`;
+    g("invResult").innerHTML = html;
+  }
+  g("invApply").onclick = () => {
+    const a = getActiveApu(), rows = derive(), p = state.params;
+    const base = a.ref ? a.ref.base : structuredClone(a.items);      // se guarda el original
+    const rend = a.ref && a.ref.rend !== undefined ? a.ref.rend : a.rend;
+    rows.forEach((r, n) => {
+      if (r.next === null) return;
+      const items = a.items.filter(i => i.type === TYPES[n]);
+      if (r.now > 0) {
+        const factor = r.next / r.now;
+        // Mano de obra: cambia la cantidad de jornadas (rendimiento) y mantiene el sueldo
+        if (n === 1) { items.forEach(i => i.qty *= factor); if (a.rend && factor > 0) a.rend /= factor; }
+        else items.forEach(i => i.price *= factor);
+      } else if (r.next > 0) {
+        const price = n === 1 ? r.next / (1 + p.ls / 100) : r.next;
+        a.items.push({ type: TYPES[n], desc: NAMES[n] + " según presupuesto", unit: "gl", qty: 1, price });
+      }
+    });
+    a.ref = { base, rend, source: g("invSource").value };
+    saveState(); renderAll();
+  };
+  g("invUndo").onclick = () => {
+    const a = getActiveApu();
+    a.items = a.ref.base; if (a.ref.rend !== undefined) a.rend = a.ref.rend; delete a.ref;
+    saveState(); renderAll();
+  };
+  el.addEventListener("input", preview);
+  el.addEventListener("change", preview);
+
+  let shown = "";
+  const previous = window.renderActiveApu;
+  window.renderActiveApu = function () {
+    previous();
+    const a = getActiveApu();
+    if (shown !== a.id) { shown = a.id; ["invQty", "invSource", "inv0", "inv1", "inv2", "inv3"].forEach(id => g(id).value = ""); }
+    g("invUnit").textContent = a.unit;
+    preview();
+  };
+  ["paramGG", "paramUT", "paramIVA", "paramLS"].forEach(id => g(id).addEventListener("input", preview));
   renderAll();
 })();
 </script>
