@@ -1026,5 +1026,129 @@ label:focus-within,button:focus-visible,input:focus-visible,select:focus-visible
   llenar();
 })();
 </script>
+<style>
+#hoja{display:none}
+@media print{
+  @page{size:A4;margin:14mm}
+  body>*:not(#hoja){display:none!important}
+  body{background:#fff!important;margin:0;padding:0;min-height:0}
+  #hoja{display:block;color:#000;font:10pt Calibri,Arial,sans-serif}
+  #hoja table{width:100%;border-collapse:collapse;margin:0}
+  #hoja th,#hoja td{border:1px solid #555;padding:3px 6px;color:#000;background:#fff;text-align:left;text-transform:none}
+  #hoja th,#hoja .g td{background:#d9e1f2;font-weight:bold;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  #hoja .n{text-align:right;white-space:nowrap}
+  #hoja h1{font-size:13pt;margin:0 0 6px;color:#000}
+  #hoja tr{break-inside:avoid}
+}
+</style>
+<script>
+(function () {
+  const hoja = document.createElement("div"); hoja.id = "hoja"; document.body.append(hoja);
+  function armar() {
+    const a = getActiveApu(), t = calcTotals(a), p = state.params;
+    const fila = (txt, v, g) => `<tr${g ? ' class="g"' : ""}><td colspan="4">${txt}</td><td class="n">${clp(v)}</td></tr>`;
+    const grupos = [["Material", "Materiales", t.mat], ["Mano de Obra", "Mano de obra", t.moConLS], ["Maquinaria", "Equipos y herramientas", t.maq], ["Subcontrato", "Subcontratos", t.sub]];
+    const cuerpo = grupos.map(([tipo, nombre, total]) => {
+      const items = a.items.filter(i => i.type === tipo);
+      if (!items.length) return "";
+      return `<tr class="g"><td colspan="5">${nombre}</td></tr>` + items.map(i => `<tr><td>${esc(i.desc)}</td><td>${esc(i.unit)}</td><td class="n">${Number(i.qty).toLocaleString("es-CL", { maximumFractionDigits: 4 })}</td><td class="n">${clp(i.price)}</td><td class="n">${clp(i.qty * i.price)}</td></tr>`).join("") +
+        (tipo === "Mano de Obra" ? fila(`Leyes sociales (${p.ls}%)`, t.moConLS * p.ls / (100 + p.ls)) : "") + fila("Subtotal " + nombre.toLowerCase(), total);
+    }).join("");
+    hoja.innerHTML = `<h1>Análisis de Precio Unitario</h1>
+    <table><tr><th>Código</th><td>${esc(a.code || "Propia")}</td><th>Unidad</th><td>${esc(a.unit)}</td></tr>
+    <tr><th>Partida</th><td colspan="3">${esc(a.name)}</td></tr><tr><th>Capítulo</th><td colspan="3">${esc(a.category)}</td></tr>
+    <tr><th>Rendimiento</th><td>${a.rend ? Number(a.rend).toLocaleString("es-CL", { maximumFractionDigits: 2 }) + " " + esc(a.unit) + "/día" : "—"}</td><th>Fecha impresión</th><td>${new Date().toLocaleDateString("es-CL")}</td></tr></table><br>
+    <table><thead><tr><th>Descripción</th><th>Un.</th><th class="n">Cantidad</th><th class="n">P. unitario</th><th class="n">Subtotal</th></tr></thead><tbody>${cuerpo}
+    ${fila("Costo directo", t.cd, 1)}${fila(`Gastos generales (${p.gg}%)`, t.gg)}${fila(`Utilidad (${p.ut}%)`, t.ut)}${fila("Precio unitario neto", t.neto, 1)}${fila(`IVA (${p.iva}%)`, t.total - t.neto)}${fila("Precio unitario con IVA", t.total, 1)}</tbody></table>` +
+    (esEstimada(a) ? "<p><strong>Estimación sin cotizar. Verificar precios antes de usar.</strong></p>" : "");
+  }
+  window.addEventListener("beforeprint", armar);
+})();
+</script>
+<script>
+(function () {
+  const x = v => String(v ?? "").replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, "").replace(/[&<>"]/g, c => "&#" + c.charCodeAt(0) + ";");
+  const TABLA = Array.from({ length: 256 }, (_, n) => { for (let k = 0; k < 8; k++) n = n & 1 ? 0xedb88320 ^ (n >>> 1) : n >>> 1; return n >>> 0; });
+  const crc = b => (b.reduce((c, v) => TABLA[(c ^ v) & 255] ^ (c >>> 8), 0xffffffff) ^ 0xffffffff) >>> 0;
+  // ZIP sin compresión: es el contenedor de un .xlsx
+  function zip(files) {
+    const u16 = n => [n & 255, n >> 8 & 255], u32 = n => [...u16(n & 65535), ...u16(n >>> 16)], partes = [], dir = [];
+    let pos = 0;
+    for (const [nombre, texto] of files) {
+      const n = new TextEncoder().encode(nombre), d = new TextEncoder().encode(texto);
+      const com = [...u16(20), ...u16(0), ...u16(0), ...u16(0), ...u16(33), ...u32(crc(d)), ...u32(d.length), ...u32(d.length), ...u16(n.length), ...u16(0)];
+      partes.push(new Uint8Array([...u32(0x04034b50), ...com]), n, d);
+      dir.push(new Uint8Array([...u32(0x02014b50), ...u16(20), ...com, ...u16(0), ...u16(0), ...u16(0), ...u32(0), ...u32(pos)]), n);
+      pos += 30 + n.length + d.length;
+    }
+    const largo = dir.reduce((t, p) => t + p.length, 0);
+    return [...partes, ...dir, new Uint8Array([...u32(0x06054b50), ...u32(0), ...u16(files.length), ...u16(files.length), ...u32(largo), ...u32(pos), ...u16(0)])];
+  }
+  // estilos: 1 texto, 2 título de sección, 3 pesos, 4 cantidad, 5 pesos destacado, 6 título, 7 porcentaje
+  function hoja(a) {
+    const p = state.params, filas = [];
+    const add = (...c) => { filas.push(c); return filas.length; };
+    const T = (v, s = 1) => ({ v, s }), N = (v, s = 3, f) => ({ v, s, f });
+    add(T("Análisis de Precio Unitario", 6));
+    add(T("Código: " + (a.code || "Propia"))); add(T("Partida: " + a.name)); add(T("Capítulo: " + a.category));
+    add(T("Unidad: " + a.unit + (a.rend ? " · Rendimiento: " + Number(a.rend).toFixed(2) + " " + a.unit + "/día" : "")));
+    if (esEstimada(a)) add(T("Estimación sin cotizar. Verificar precios antes de usar."));
+    add(); add(...["Descripción", "Un.", "Cantidad", "P. unitario", "Subtotal"].map(v => T(v, 2)));
+    const totales = [];
+    let rangoMO = "";
+    [["Material", "Materiales"], ["Mano de Obra", "Mano de obra"], ["Maquinaria", "Equipos y herramientas"], ["Subcontrato", "Subcontratos"]].forEach(([tipo, nombre]) => {
+      const items = a.items.filter(i => i.type === tipo);
+      if (!items.length) return;
+      add(T(nombre, 2), T("", 2), T("", 2), T("", 2), T("", 2));
+      const ini = filas.length + 1;
+      items.forEach(i => {
+        const r = filas.length + 1;
+        add(T(i.desc), T(i.unit), N(i.qty, 4), N(i.price, 3, esDesgaste(i) && rangoMO ? `0.05*SUMPRODUCT(${rangoMO})` : null), N(i.qty * i.price, 3, `C${r}*D${r}`));
+      });
+      const fin = filas.length;
+      let suma = `SUM(E${ini}:E${fin})`, valor = items.reduce((t, i) => t + i.qty * i.price, 0);
+      if (tipo === "Mano de Obra") {
+        rangoMO = `C${ini}:C${fin},D${ini}:D${fin}`;
+        const r = filas.length + 1;
+        add(T("Leyes sociales"), T(""), N(p.ls / 100, 7), T(""), N(valor * p.ls / 100, 3, `SUM(E${ini}:E${fin})*C${r}`));
+        suma = `SUM(E${ini}:E${r})`; valor *= 1 + p.ls / 100;
+      }
+      totales.push("E" + add(T("Subtotal " + nombre.toLowerCase()), T(""), T(""), T(""), N(valor, 3, suma)));
+    });
+    const t = calcTotals(a);
+    const fila = (txt, v, f, pct, s = 3) => add(T(txt, s === 5 ? 2 : 1), T("", s === 5 ? 2 : 1), pct === undefined ? T("", s === 5 ? 2 : 1) : N(pct / 100, 7), T("", s === 5 ? 2 : 1), N(v, s, f));
+    const cd = fila("Costo directo", t.cd, totales.join("+") || "0", undefined, 5);
+    const gg = filas.length + 1; fila("Gastos generales", t.gg, `E${cd}*C${gg}`, p.gg);
+    const ut = filas.length + 1; fila("Utilidad", t.ut, `E${cd}*C${ut}`, p.ut);
+    const neto = fila("Precio unitario neto", t.neto, `E${cd}+E${gg}+E${ut}`, undefined, 5);
+    const iva = filas.length + 1; fila("IVA", t.total - t.neto, `E${neto}*C${iva}`, p.iva);
+    fila("Precio unitario con IVA", t.total, `E${neto}+E${iva}`, undefined, 5);
+    return filas.map((c, i) => `<row r="${i + 1}">` + c.map((k, j) => {
+      const ref = `r="${"ABCDE"[j]}${i + 1}" s="${k.s}"`;
+      return typeof k.v === "number" ? `<c ${ref}>${k.f ? `<f>${k.f}</f>` : ""}<v>${k.v}</v></c>` : `<c ${ref} t="inlineStr"><is><t>${x(k.v)}</t></is></c>`;
+    }).join("") + "</row>").join("");
+  }
+  function libro(a) {
+    const ns = 'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"', rel = "http://schemas.openxmlformats.org/officeDocument/2006/relationships", ct = "application/vnd.openxmlformats-officedocument.spreadsheetml.";
+    const xf = (font, fill, border, num = 0) => `<xf numFmtId="${num}" fontId="${font}" fillId="${fill}" borderId="${border}" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1"><alignment vertical="top"${num ? "" : ' wrapText="' + (font === 2 ? 0 : 1) + '"'}/></xf>`;
+    const lado = n => `<${n} style="thin"/>`;
+    return zip([
+      ["[Content_Types].xml", `<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="${ct}sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="${ct}worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="${ct}styles+xml"/></Types>`],
+      ["_rels/.rels", `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${rel}/officeDocument" Target="xl/workbook.xml"/></Relationships>`],
+      ["xl/workbook.xml", `<workbook ${ns} xmlns:r="${rel}"><sheets><sheet name="APU" sheetId="1" r:id="rId1"/></sheets><calcPr fullCalcOnLoad="1"/></workbook>`],
+      ["xl/_rels/workbook.xml.rels", `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${rel}/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="${rel}/styles" Target="styles.xml"/></Relationships>`],
+      ["xl/styles.xml", `<styleSheet ${ns}><numFmts count="2"><numFmt numFmtId="164" formatCode="&quot;$&quot;#,##0"/><numFmt numFmtId="165" formatCode="#,##0.0000"/></numFmts><fonts count="3"><font><sz val="10"/><name val="Calibri"/></font><font><b/><sz val="10"/><name val="Calibri"/></font><font><b/><sz val="14"/><name val="Calibri"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFD9E1F2"/></patternFill></fill></fills><borders count="2"><border/><border>${["left", "right", "top", "bottom"].map(lado).join("")}</border></borders><cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="8">${xf(0, 0, 0)}${xf(0, 0, 1)}${xf(1, 2, 1)}${xf(0, 0, 1, 164)}${xf(0, 0, 1, 165)}${xf(1, 2, 1, 164)}${xf(2, 0, 0)}${xf(0, 0, 1, 10)}</cellXfs></styleSheet>`],
+      ["xl/worksheets/sheet1.xml", `<worksheet ${ns}><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><cols>${[62, 8, 12, 14, 14].map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join("")}</cols><sheetData>${hoja(a)}</sheetData><pageMargins left="0.5" right="0.5" top="0.6" bottom="0.6" header="0.3" footer="0.3"/><pageSetup paperSize="9" fitToHeight="0"/></worksheet>`]
+    ]);
+  }
+  const b = document.createElement("button"); b.type = "button"; b.textContent = "📊 Descargar APU en Excel";
+  document.querySelector('[onclick="window.print()"]').after(b);
+  b.onclick = () => {
+    const a = getActiveApu(), l = document.createElement("a");
+    l.href = URL.createObjectURL(new Blob(libro(a), { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));
+    l.download = "APU_" + (a.code || "propia") + ".xlsx"; l.click();
+  };
+})();
+</script>
 </body>
 </html>
