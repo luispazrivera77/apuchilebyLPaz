@@ -993,6 +993,7 @@ body.simple #sec-parametros,body.simple #sec-detalle,body.simple #sec-recursos,b
   g("pSel").onchange = () => opciones();
   g("pLista").onchange = e => { const i = e.target.dataset.c, v = Number(e.target.value); if (i === undefined) return; if (v > 0) { state.presupuesto[i].cant = v; saveState(); } pinta(); };
   g("pApus").onclick = e => { const id = e.target.dataset.ir; if (!id) return; state.activeId = id; saveState(); renderAll(); g("sec-cargada").scrollIntoView({ behavior: "smooth" }); };
+  window.pintarPresupuesto = pinta;
   const imprimir = conPresupuesto => { window.imprimirPresupuesto = conPresupuesto; window.print(); };
   g("pPrint").onclick = () => imprimir(true);
   g("btnImprimir").onclick = () => imprimir(filas().length > 0);
@@ -1512,6 +1513,144 @@ label:focus-within,button:focus-visible,input:focus-visible,select:focus-visible
   if (lista) new MutationObserver(() => pintar(!consultando)).observe(lista, { childList: true });
   document.addEventListener("visibilitychange", () => { if (!document.hidden) consultar(); });
   consultar();
+})();
+</script>
+<style>
+#mini{position:fixed;inset:0;z-index:500;overflow:auto;background:var(--bg);color:var(--text);padding:20px}
+#mini .caja{max-width:860px;margin:0 auto}
+#mini.inicio .caja{max-width:640px;padding-top:24vh}
+#mini h1{font-size:1.5rem;text-align:center;margin-bottom:22px}
+#mini.editando h1{display:none}
+#mini input,#mini select{font:inherit;color:var(--text);background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:8px;width:100%}
+#mQ{border-radius:999px!important;padding:16px 24px!important;font-size:1.1rem!important;box-shadow:var(--shadow)}
+#mLista{list-style:none;margin:8px 0;padding:0}
+#mLista button{display:flex;justify-content:space-between;gap:12px;width:100%;text-align:left;border:0;border-bottom:1px solid var(--border);border-radius:0;background:var(--surface)}
+#mLista button.sel,#mLista button:hover{background:var(--accent-soft)}
+#mini .barra{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:center;margin:16px 0}
+#mini .fila{display:grid;grid-template-columns:1fr 70px 90px 110px 100px 40px;gap:6px;margin-bottom:6px;align-items:center}
+#mini .num{text-align:right}
+#mini table{width:100%;border-collapse:collapse;background:var(--surface)}
+#mini td,#mini th{padding:8px;border-bottom:1px solid var(--border);text-align:left}
+#mini .total{text-align:right;font-size:1.25rem;font-weight:700}
+@media(max-width:640px){#mini .fila{grid-template-columns:1fr 1fr 1fr}#mini .fila>:first-child{grid-column:1/-1}}
+@media print{#mini{display:none!important}}
+</style>
+<div id="mini" class="inicio" role="main"><div class="caja"><h1>Asistente Web de APU y Presupuesto de Construcción</h1><div id="mVista"></div></div></div>
+<script>
+(function () {
+  const M = document.getElementById("mini"), V = document.getElementById("mVista");
+  const TIPOS = ["Material", "Mano de Obra", "Maquinaria", "Subcontrato"];
+  const norm = s => String(s).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  const reales = () => (state.presupuesto || []).filter(f => !f.ej && state.apus.some(a => a.id === f.id));
+  let d, original, sel = 0;
+  const vista = (clase, html) => { M.className = clase; V.innerHTML = html; M.scrollTop = 0; document.body.style.overflow = "hidden"; };
+  const $m = id => document.getElementById(id);
+  const cambio = () => JSON.stringify(d) !== original;
+
+  function inicio() {
+    vista("inicio", `<input id="mQ" type="search" placeholder="Escribe una partida, por ejemplo: hormigón" aria-label="Buscar partida" autocomplete="off"><ul id="mLista"></ul>
+      <div class="barra"><button id="mPres">Ver presupuesto (${reales().length})</button><button id="mFull">Vista completa</button></div>`);
+    const q = $m("mQ"), lista = $m("mLista");
+    q.oninput = () => {
+      const w = norm(q.value).split(/\s+/).filter(Boolean); sel = 0;
+      const r = w.length ? state.apus.filter(a => { const t = norm(`${a.code} ${a.name} ${a.category}`); return w.every(x => t.includes(x)); }).slice(0, 40) : [];
+      lista.innerHTML = r.map((a, i) => `<li><button data-id="${esc(a.id)}" class="${i ? "" : "sel"}"><span>${esc(a.code || "Propia")} ${esc(a.name)}</span><span>${clp(calcTotals(a).neto)} / ${esc(a.unit)}</span></button></li>`).join("") || (w.length ? "<li>No hay partidas con ese texto. Prueba con otra palabra.</li>" : "");
+    };
+    q.onkeydown = e => {
+      const b = [...lista.querySelectorAll("button")]; if (!b.length) return;
+      if (e.key === "Enter") return b[sel].click();
+      if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+      e.preventDefault(); sel = (sel + (e.key === "ArrowDown" ? 1 : -1) + b.length) % b.length;
+      b.forEach((x, i) => x.classList.toggle("sel", i === sel)); b[sel].scrollIntoView({ block: "nearest" });
+    };
+    lista.onclick = e => { const b = e.target.closest("button"); if (b) abrir(state.apus.find(a => a.id === b.dataset.id)); };
+    $m("mPres").onclick = previa;
+    $m("mFull").onclick = () => { M.hidden = true; document.body.style.overflow = ""; renderAll(); window.pintarPresupuesto?.(); $m("mVolver").hidden = false; };
+    q.focus();
+  }
+
+  function abrir(a) { d = structuredClone(a); calcTotals(d); original = JSON.stringify(d); editor(); }
+
+  function editor() {
+    vista("editando", `<div class="barra"><button id="mAtras">Volver al buscador</button></div>
+      <div class="fila" style="grid-template-columns:1fr 90px"><input data-a="name" value="${esc(d.name)}" aria-label="Nombre de la partida"><input data-a="unit" value="${esc(d.unit)}" aria-label="Unidad"></div>
+      ${d.items.map((it, i) => { const fijo = esDesgaste(it) ? "disabled" : ""; return `<div class="fila" data-i="${i}">
+        <input data-k="desc" value="${esc(it.desc)}" aria-label="Descripción" ${fijo}><input data-k="unit" value="${esc(it.unit)}" aria-label="Unidad del recurso">
+        <input data-k="qty" type="number" step="any" min="0" value="${Number(it.qty)}" aria-label="Cantidad" ${fijo}><input data-k="price" type="number" step="any" min="0" value="${Math.round(it.price * 100) / 100}" aria-label="Precio unitario" ${fijo}>
+        <select data-k="type" aria-label="Tipo">${TIPOS.map(t => `<option${t === it.type ? " selected" : ""}>${t}</option>`).join("")}</select><button data-x="${i}" aria-label="Quitar recurso">✕</button></div>`; }).join("")}
+      <button id="mMas">Agregar recurso</button>
+      <p class="total" id="mTotal"></p><p class="uf-total total" id="mUF"></p>
+      <div class="barra"><label for="mCant">Cantidad para el presupuesto</label><input id="mCant" type="number" min="0" step="any" style="width:110px"></div>
+      <div class="barra"><button id="mGuardar" class="btn-success">Guardar como partida nueva</button><button id="mIncluir" class="btn-primary"></button></div><p id="mAviso" role="status" class="barra"></p>`);
+    $m("mAtras").onclick = () => { if (!cambio() || confirm("Hay cambios sin guardar. ¿Descartarlos?")) inicio(); };
+    $m("mMas").onclick = () => { d.items.push({ type: "Material", desc: "", unit: "un", qty: 1, price: 0 }); editor(); };
+    $m("mGuardar").onclick = () => { guardar(); despues("Partida nueva guardada."); };
+    $m("mIncluir").onclick = () => {
+      const cant = Number($m("mCant").value);
+      if (!(cant > 0)) { $m("mAviso").textContent = "Escribe una cantidad mayor que cero."; return $m("mCant").focus(); }
+      if (cambio()) guardar();
+      state.presupuesto = reales();
+      const f = state.presupuesto.find(x => x.id === d.id);
+      if (f) f.cant += cant; else state.presupuesto.push({ id: d.id, cant });
+      saveState(); window.pintarPresupuesto?.(); despues("Partida incluida en el presupuesto.");
+    };
+    refrescar();
+  }
+
+  function refrescar() {
+    const t = calcTotals(d), c = cambio();
+    $m("mTotal").textContent = `${clp(t.neto)} neto, ${clp(t.total)} con IVA, por ${d.unit}`;
+    $m("mUF").dataset.pesos = t.total; window.pintarUF?.();
+    $m("mGuardar").disabled = !c;
+    $m("mIncluir").textContent = c ? "Guardar como nueva e incluir" : "Incluir al presupuesto";
+    d.items.forEach((it, i) => { if (esDesgaste(it)) V.querySelector(`[data-i="${i}"] [data-k="price"]`).value = Math.round(it.price * 100) / 100; });
+  }
+
+  function guardar() {
+    const antes = JSON.parse(original);
+    if (d.name === antes.name) d.name += " (modificada)";
+    const nueva = { ...structuredClone(d), code: "" };
+    addApu(nueva);
+    d = structuredClone(nueva); original = JSON.stringify(d);
+    V.querySelector('[data-a="name"]').value = d.name;
+  }
+
+  function despues(msg) {
+    refrescar();
+    $m("mAviso").innerHTML = `<strong>${msg}</strong><button id="mSeguir">Volver al buscador</button><button id="mVer">Previsualizar presupuesto</button>`;
+    $m("mSeguir").onclick = inicio; $m("mVer").onclick = previa;
+  }
+
+  function previa() {
+    const F = reales().map(f => { const a = state.apus.find(x => x.id === f.id); return { a, cant: f.cant, pu: Math.round(calcTotals(a).neto) }; });
+    const neto = F.reduce((s, f) => s + f.pu * f.cant, 0), total = neto * (1 + state.params.iva / 100);
+    vista("editando", `<div class="barra"><button id="mSeguir">Volver al buscador</button></div><h2>Presupuesto</h2>` + (F.length ?
+      `<div style="overflow-x:auto"><table><tr><th>Partida</th><th>Cantidad</th><th class="num">P. unitario</th><th class="num">Subtotal</th><th></th></tr>${F.map((f, i) => `<tr><td>${esc(f.a.name)}${esEstimada(f.a) ? " (estimado sin cotizar)" : ""}</td><td>${f.cant.toLocaleString("es-CL")} ${esc(f.a.unit)}</td><td class="num">${clp(f.pu)}</td><td class="num">${clp(f.pu * f.cant)}</td><td><button data-q="${i}" aria-label="Quitar">✕</button></td></tr>`).join("")}</table></div>
+       <p class="total">Neto ${clp(neto)}<br>IVA ${clp(total - neto)}<br>Total ${clp(total)}</p><p class="uf-total total" data-pesos="${total}"></p>
+       <div class="barra"><button id="mPdf" class="btn-primary">🖨️ Imprimir / PDF presupuesto</button><button id="mXlsx">📊 Descargar Excel presupuesto</button></div>`
+      : "<p>El presupuesto está vacío. Busca una partida e inclúyela.</p>"));
+    window.pintarUF?.();
+    $m("mSeguir").onclick = inicio;
+    if (!F.length) return;
+    $m("mPdf").onclick = () => { window.imprimirPresupuesto = true; window.print(); };
+    $m("mXlsx").onclick = () => $m("pXlsx").click();
+    V.querySelector("table").onclick = e => { const i = e.target.dataset.q; if (i === undefined) return; const L = reales(); L.splice(Number(i), 1); state.presupuesto = L; saveState(); window.pintarPresupuesto?.(); previa(); };
+  }
+
+  V.addEventListener("input", e => {
+    const k = e.target.dataset.k, a = e.target.dataset.a;
+    if (!k && !a) return;
+    if (a) d[a] = e.target.value;
+    else d.items[e.target.closest("[data-i]").dataset.i][k] = e.target.type === "number" ? Number(e.target.value) : e.target.value;
+    $m("mAviso").textContent = ""; refrescar();
+  });
+  V.addEventListener("click", e => { const x = e.target.dataset.x; if (x !== undefined) { d.items.splice(Number(x), 1); editor(); } });
+
+  const volver = document.createElement("button");
+  volver.id = "mVolver"; volver.textContent = "Vista simple"; volver.hidden = true;
+  volver.onclick = () => { M.hidden = false; volver.hidden = true; inicio(); };
+  document.querySelector(".header-actions").prepend(volver);
+  inicio();
 })();
 </script>
 </body>
