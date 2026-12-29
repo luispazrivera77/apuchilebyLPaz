@@ -1227,5 +1227,29 @@ label:focus-within,button:focus-visible,input:focus-visible,select:focus-visible
   });
 })();
 </script>
+<script>
+// Orden lógico del panel de trabajo y botones expandir / contraer
+(function () {
+  const g = id => document.getElementById(id);
+  const main = document.querySelector(".grid-main main");
+  const barra = document.createElement("div");
+  barra.className = "header-actions no-print";
+  barra.style.cssText = "justify-content:flex-end;margin-bottom:12px";
+  [["▼ Expandir todo", false], ["▶ Contraer todo", true]].forEach(([texto, cerrar]) => {
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "btn-sm"; b.textContent = texto;
+    b.onclick = () => main.querySelectorAll(".card > .card-header").forEach(h => h.parentElement.classList.toggle("collapsed", cerrar));
+    barra.append(b);
+  });
+  // Guía > partida > cálculo > datos > recursos > precio > ajuste > presupuesto > informe
+  [g("sec-guia"), barra, g("sec-cargada"), g("sec-simple"), g("sec-detalle"), g("sec-recursos"),
+   g("sec-resumen"), g("sec-inversa"), g("pres"), g("sec-informe")].forEach(e => { if (e) main.append(e); });
+  // Los accesos rápidos siguen el mismo orden
+  const atajos = document.querySelector("#sec-cargada .header-actions");
+  ["sec-simple", "sec-detalle", "sec-recursos", "sec-resumen", "sec-inversa"].forEach(id => {
+    const b = atajos.querySelector('[data-go="' + id + '"]'); if (b) atajos.append(b);
+  });
+})();
+</script>
 </body>
 </html>
