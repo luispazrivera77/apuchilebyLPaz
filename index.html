@@ -922,10 +922,13 @@ body.simple #sec-parametros,body.simple #sec-detalle,body.simple #sec-recursos,b
 
   const pres = document.createElement("div"); pres.className = "card"; pres.id = "pres";
   pres.innerHTML = `<div class="card-header" onclick="toggleCard(this)"><h2>🧾 Presupuesto de la obra</h2><span class="chevron">▼</span></div>
-  <div class="card-body"><label for="pCant">Cantidad de la partida cargada (<span id="pUn"></span>)</label>
+  <div class="card-body"><label for="pBuscar">Buscar en el catálogo</label><input id="pBuscar" type="text" placeholder="Ej: pintura, 07.03">
+  <label for="pSel">Partida a agregar</label><select id="pSel"></select>
+  <label for="pCant">Cantidad (<span id="pUn"></span>)</label>
   <input id="pCant" type="number" min="0" step="any"><button id="pAdd" type="button" class="btn-primary btn-sm">Agregar al presupuesto</button>
   <div id="pEj" hidden><p class="aviso">Estas filas son un ejemplo, no son de tu obra. Bórralo antes de armar tu presupuesto.</p><button id="pBorrarEj" type="button" class="btn-danger btn-sm">Borrar ejemplo</button></div>
-  <div class="table-wrap" id="pLista"></div><button id="pCsv" type="button" class="btn-sm">Descargar para Excel (CSV)</button></div>`;
+  <div class="table-wrap" id="pLista"></div><div id="pApus"></div>
+  <button id="pPrint" type="button" class="btn-primary btn-sm">Imprimir / PDF presupuesto con sus APU</button><button id="pCsv" type="button" class="btn-sm">Descargar para Excel (CSV)</button></div>`;
   aviso.closest(".card").after(pres);
 
   const filas = () => (state.presupuesto || []).map((f, i) => {
@@ -933,13 +936,28 @@ body.simple #sec-parametros,body.simple #sec-detalle,body.simple #sec-recursos,b
     const pu = Math.round(calcTotals(a).neto);
     return { i, a, cant: f.cant, ej: f.ej, pu, sub: pu * f.cant };
   }).filter(Boolean);
+  function opciones(elegida) {
+    const q = g("pBuscar").value.trim().toLowerCase(), previa = elegida || g("pSel").value;
+    const lista = state.apus.filter(a => ((a.code || "") + " " + a.name).toLowerCase().includes(q));
+    g("pSel").innerHTML = lista.map(a => `<option value="${esc(a.id)}">${esc(a.code || "Propia")} ${esc(a.name)}</option>`).join("");
+    if (lista.some(a => a.id === previa)) g("pSel").value = previa;
+    const a = state.apus.find(x => x.id === g("pSel").value);
+    g("pUn").textContent = a ? a.unit : "";
+  }
+  function apilados(F) {
+    const abiertos = new Set([...g("pApus").querySelectorAll("details[open]")].map(d => d.dataset.id));
+    const unicas = [...new Set(F.map(f => f.a))];
+    g("pApus").innerHTML = (unicas.length ? `<p><strong>APU del presupuesto (${unicas.length})</strong></p>` : "") + unicas.map(a =>
+      `<details class="nota" data-id="${esc(a.id)}"${abiertos.has(a.id) ? " open" : ""}><summary>${esc(a.code || "Propia")} ${esc(a.name)}: ${clp(calcTotals(a).neto)} neto por ${esc(a.unit)}</summary><button type="button" class="btn-sm" data-ir="${esc(a.id)}">Trabajar este APU</button><div class="table-wrap">${window.htmlAPU ? window.htmlAPU(a) : ""}</div></details>`).join("");
+  }
   function pinta() {
     const F = filas(), neto = F.reduce((s, f) => s + f.sub, 0), est = F.filter(f => esEstimada(f.a)).reduce((s, f) => s + f.sub, 0);
-    g("pCsv").disabled = !F.length;
+    g("pCsv").disabled = g("pPrint").disabled = !F.length;
+    apilados(F);
     g("pEj").hidden = !F.some(f => f.ej);
     g("pLista").innerHTML = !F.length ? "<p>Aún no hay partidas. Elige una, escribe la cantidad y agrégala.</p>" :
       `<table><thead><tr><th>Partida</th><th class="num">Cantidad</th><th class="num">P. unitario</th><th class="num">Subtotal</th><th></th></tr></thead><tbody>` +
-      F.map(f => `<tr><td>${esEstimada(f.a) ? "⚠ " : ""}${esc(f.a.code)} ${esc(f.a.name)}</td><td class="num">${f.cant.toLocaleString("es-CL")} ${esc(f.a.unit)}</td><td class="num">${clp(f.pu)}</td><td class="num">${clp(f.sub)}</td><td><button type="button" class="btn-danger btn-sm" data-q="${f.i}" aria-label="Quitar">✕</button></td></tr>`).join("") +
+      F.map(f => `<tr><td>${esEstimada(f.a) ? "⚠ " : ""}${esc(f.a.code)} ${esc(f.a.name)}</td><td class="num"><input type="number" min="0" step="any" data-c="${f.i}" value="${f.cant}" aria-label="Cantidad" style="width:90px"> ${esc(f.a.unit)}</td><td class="num">${clp(f.pu)}</td><td class="num">${clp(f.sub)}</td><td><button type="button" class="btn-danger btn-sm" data-q="${f.i}" aria-label="Quitar">✕</button></td></tr>`).join("") +
       `</tbody></table><p>Neto: <strong>${clp(neto)}</strong>. IVA: ${clp(neto * state.params.iva / 100)}. Total: <strong>${clp(neto * (1 + state.params.iva / 100))}</strong></p>` +
       (est ? `<p class="aviso">⚠ ${Math.round(est / neto * 100)}% del neto viene de partidas sin cotizar. No lo uses como oferta.</p>` : "");
   }
@@ -952,9 +970,17 @@ body.simple #sec-parametros,body.simple #sec-detalle,body.simple #sec-recursos,b
   g("pBorrarEj").onclick = () => { state.presupuesto = state.presupuesto.filter(f => !f.ej); saveState(); pinta(); };
   g("pAdd").onclick = () => {
     const cant = Number(g("pCant").value); if (!(cant > 0)) return g("pCant").focus();
-    (state.presupuesto ||= []).push({ id: getActiveApu().id, cant }); g("pCant").value = ""; saveState(); pinta();
+    const id = g("pSel").value; if (!id) return g("pBuscar").focus();
+    const fila = (state.presupuesto ||= []).find(f => f.id === id && !f.ej);
+    if (fila) fila.cant += cant; else state.presupuesto.push({ id, cant });
+    g("pCant").value = ""; saveState(); pinta();
   };
   g("pLista").onclick = e => { const q = e.target.dataset.q; if (q === undefined) return; state.presupuesto.splice(Number(q), 1); saveState(); pinta(); };
+  g("pBuscar").oninput = () => opciones();
+  g("pSel").onchange = () => opciones();
+  g("pLista").onchange = e => { const i = e.target.dataset.c, v = Number(e.target.value); if (i === undefined) return; if (v > 0) { state.presupuesto[i].cant = v; saveState(); } pinta(); };
+  g("pApus").onclick = e => { const id = e.target.dataset.ir; if (!id) return; state.activeId = id; saveState(); renderAll(); g("sec-cargada").scrollIntoView({ behavior: "smooth" }); };
+  g("pPrint").onclick = () => { window.imprimirPresupuesto = true; window.print(); };
   g("pCsv").onclick = () => {
     const c = v => '"' + String(v ?? "").replace(/^[=+\-@]/, "'$&").replace(/"/g, '""') + '"';
     const num = n => String(n).replace(".", ",");
@@ -971,7 +997,8 @@ body.simple #sec-parametros,body.simple #sec-detalle,body.simple #sec-recursos,b
     aviso.innerHTML = (est ? `⚠ <strong>Estimación sin cotizar.</strong> Orden de magnitud: cerca de ${clp(aprox(calcTotals(a).neto))} neto por ${esc(a.unit)}. Cotiza antes de usarlo.` :
       a.ref ? `Ajustada con: ${esc(a.ref.source || "presupuesto sin nombre")}. Lo que dejaste en blanco no cambió.` : "") +
       (mats.length === 1 ? "<br>Materiales en un solo monto: no indica cantidades de cemento, fierro u otros." : "");
-    g("pUn").textContent = a.unit;
+    g("pBuscar").value = "";
+    opciones(a.id);
     pinta();
   };
   ["paramLS", "paramGG", "paramUT", "paramIVA"].forEach(id => g(id).addEventListener("input", pinta));
@@ -1050,13 +1077,14 @@ label:focus-within,button:focus-visible,input:focus-visible,select:focus-visible
   #hoja .n{text-align:right;white-space:nowrap}
   #hoja h1{font-size:13pt;margin:0 0 6px;color:#000}
   #hoja tr{break-inside:avoid}
+  #hoja .salto{break-before:page}
 }
 </style>
 <script>
 (function () {
   const hoja = document.createElement("div"); hoja.id = "hoja"; document.body.append(hoja);
-  function armar() {
-    const a = getActiveApu(), t = calcTotals(a), p = state.params;
+  function htmlAPU(a) {
+    const t = calcTotals(a), p = state.params;
     const fila = (txt, v, g) => `<tr${g ? ' class="g"' : ""}><td colspan="4">${txt}</td><td class="n">${clp(v)}</td></tr>`;
     const grupos = [["Material", "Materiales", t.mat], ["Mano de Obra", "Mano de obra", t.moConLS], ["Maquinaria", "Equipos y herramientas", t.maq], ["Subcontrato", "Subcontratos", t.sub]];
     const cuerpo = grupos.map(([tipo, nombre, total]) => {
@@ -1065,16 +1093,30 @@ label:focus-within,button:focus-visible,input:focus-visible,select:focus-visible
       return `<tr class="g"><td colspan="5">${nombre}</td></tr>` + items.map(i => `<tr><td>${esc(i.desc)}</td><td>${esc(i.unit)}</td><td class="n">${Number(i.qty).toLocaleString("es-CL", { maximumFractionDigits: 4 })}</td><td class="n">${clp(i.price)}</td><td class="n">${clp(i.qty * i.price)}</td></tr>`).join("") +
         (tipo === "Mano de Obra" ? fila(`Leyes sociales (${p.ls}%)`, t.moConLS * p.ls / (100 + p.ls)) : "") + fila("Subtotal " + nombre.toLowerCase(), total);
     }).join("");
-    hoja.innerHTML = `<h1>Análisis de Precio Unitario</h1>
+    return `<h1>Análisis de Precio Unitario</h1>
     <table><tr><th>Código</th><td>${esc(a.code || "Propia")}</td><th>Unidad</th><td>${esc(a.unit)}</td></tr>
     <tr><th>Partida</th><td colspan="3">${esc(a.name)}</td></tr><tr><th>Capítulo</th><td colspan="3">${esc(a.category)}</td></tr>
-    <tr><th>Rendimiento</th><td>${a.rend ? Number(a.rend).toLocaleString("es-CL", { maximumFractionDigits: 2 }) + " " + esc(a.unit) + "/día" : "—"}</td><th>Fecha impresión</th><td>${new Date().toLocaleDateString("es-CL")}</td></tr></table><br>
+    <tr><th>Rendimiento</th><td>${a.rend ? Number(a.rend).toLocaleString("es-CL", { maximumFractionDigits: 2 }) + " " + esc(a.unit) + "/día" : "—"}</td><th>${window.datosInforme?.fecha ? "Fecha" : "Fecha impresión"}</th><td>${window.datosInforme?.fecha ? window.datosInforme.fecha.split("-").reverse().join("-") : new Date().toLocaleDateString("es-CL")}</td></tr></table><br>
     <table><thead><tr><th>Descripción</th><th>Un.</th><th class="n">Cantidad</th><th class="n">P. unitario</th><th class="n">Subtotal</th></tr></thead><tbody>${cuerpo}
     ${fila("Costo directo", t.cd, 1)}${fila(`Gastos generales (${p.gg}%)`, t.gg)}${fila(`Utilidad (${p.ut}%)`, t.ut)}${fila("Precio unitario neto", t.neto, 1)}${fila(`IVA (${p.iva}%)`, t.total - t.neto)}${fila("Precio unitario con IVA", t.total, 1)}</tbody></table>` +
     `<p style="margin-top:8px"><strong>Cómo leer este valor:</strong> ejecutar <strong>${a.unit === "gl" ? "el trabajo completo" : "1 " + esc(a.unit)}</strong> de esta partida cuesta <strong>${clp(t.neto)} neto</strong> (${clp(t.total)} con IVA). Incluye los recursos detallados, gastos generales y utilidad.${a.unit === "gl" ? "" : ` Para estimar el total, multiplique este valor por la cantidad de ${esc(a.unit)} a ejecutar.`}</p>` +
     (esEstimada(a) ? "<p><strong>Estimación sin cotizar. Verificar precios antes de usar.</strong></p>" : "");
   }
+  window.htmlAPU = htmlAPU;
+  function armar() {
+    if (!window.imprimirPresupuesto) { hoja.innerHTML = htmlAPU(getActiveApu()); return; }
+    const F = (state.presupuesto || []).map(f => ({ a: state.apus.find(x => x.id === f.id), cant: f.cant, ej: f.ej })).filter(f => f.a)
+      .map(f => ({ ...f, pu: Math.round(calcTotals(f.a).neto) }));
+    const neto = F.reduce((t, f) => t + f.pu * f.cant, 0), iva = neto * state.params.iva / 100;
+    const total = (txt, v) => `<tr class="g"><td colspan="5">${txt}</td><td class="n">${clp(v)}</td></tr>`;
+    hoja.innerHTML = `<h1>Presupuesto de la obra</h1><table><thead><tr><th>Código</th><th>Partida</th><th>Un.</th><th class="n">Cantidad</th><th class="n">P. unitario</th><th class="n">Subtotal</th></tr></thead><tbody>` +
+      F.map(f => `<tr><td>${esc(f.a.code || "Propia")}</td><td>${esc(f.a.name)}${f.ej ? " (ejemplo)" : ""}${esEstimada(f.a) ? " (estimado sin cotizar)" : ""}</td><td>${esc(f.a.unit)}</td><td class="n">${f.cant.toLocaleString("es-CL")}</td><td class="n">${clp(f.pu)}</td><td class="n">${clp(f.pu * f.cant)}</td></tr>`).join("") +
+      total("Neto", neto) + total(`IVA (${state.params.iva}%)`, iva) + total("Total", neto + iva) + "</tbody></table>" +
+      [...new Set(F.map(f => f.a))].map(a => `<div class="salto">${htmlAPU(a)}</div>`).join("");
+  }
   window.addEventListener("beforeprint", armar);
+  window.addEventListener("afterprint", () => { window.imprimirPresupuesto = false; });
+  renderAll();
 })();
 </script>
 <script>
@@ -1283,7 +1325,7 @@ label:focus-within,button:focus-visible,input:focus-visible,select:focus-visible
     "sec-recursos": ["Descripción, unidad, cantidad y precio de cada recurso.", "El costo de hacer una unidad del trabajo.", "Ingresa cantidades por 1 unidad de la partida, no por toda la obra."],
     "sec-resumen": ["Recursos y parámetros ya revisados.", "Costo directo, precio unitario neto y total con IVA.", "Si la partida dice que es una estimación, cotiza antes de usar el precio."],
     "sec-inversa": ["Un presupuesto real de esta partida y la cantidad que cubre.", "El precio unitario ajustado a esos montos.", "Indica bien si los montos incluyen IVA, leyes sociales, gastos generales y utilidad."],
-    "pres": ["Elegir cada partida y escribir su cantidad.", "Neto, IVA, total y un archivo para Excel.", "Borra el ejemplo antes de armar tu presupuesto."]
+    "pres": ["Elegir cada partida y escribir su cantidad.", "Neto, IVA, total, los APU de cada partida, PDF y un archivo para Excel.", "Borra el ejemplo antes de armar tu presupuesto."]
   };
   Object.entries(NOTAS).forEach(([id, [pide, da, consejo]]) => {
     const cuerpo = document.querySelector("#" + id + " .card-body"); if (!cuerpo) return;
@@ -1300,7 +1342,7 @@ label:focus-within,button:focus-visible,input:focus-visible,select:focus-visible
     apuName: "Describe el trabajo y sus medidas principales.", apuCategory: "Grupo al que pertenece la partida.", apuUnit: "Unidad en que se mide y se paga.",
     itemType: "Material, mano de obra, maquinaria o subcontrato.", itemDesc: "Qué se compra, arrienda o contrata.", itemUnit: "Unidad del recurso, por ejemplo kg, hh o un.", itemQty: "Cuánto se usa para 1 unidad de la partida.", itemPrice: "Precio en pesos de 1 unidad del recurso, sin IVA.",
     invQty: "Cuántas unidades de la partida cubre ese presupuesto.", invSource: "De dónde salió el dato y de cuándo es.", inv0: "Suma de materiales para la cantidad indicada.", inv1: "Suma de mano de obra para la cantidad indicada.", inv2: "Suma de equipos y herramientas.", inv3: "Suma de trabajos contratados a terceros.", invLS: "Evita sumar las leyes sociales dos veces.", invIva: "Si incluyen IVA, indícalo para no sumarlo dos veces.", invGG: "Indica si los montos ya traen esos recargos.",
-    pCant: "Cantidad de la partida cargada que tiene la obra."
+    pBuscar: "Filtra por nombre o código.", pSel: "Puedes agregar cualquier partida del catálogo.", pCant: "Cuánto tiene la obra de la partida elegida."
   };
   const boton = (destino, texto, despues) => {
     const b = document.createElement("button"), t = document.createElement("span");
@@ -1326,7 +1368,7 @@ label:focus-within,button:focus-visible,input:focus-visible,select:focus-visible
 // Replica la partida cargada en el encabezado de los módulos que la usan
 (function () {
   const origen = document.getElementById("loadedName");
-  const refs = ["sec-simple", "sec-detalle", "sec-recursos", "sec-resumen", "sec-inversa", "pres"].map(id => {
+  const refs = ["sec-simple", "sec-detalle", "sec-recursos", "sec-resumen", "sec-inversa"].map(id => {
     const titulo = document.querySelector("#" + id + " .card-header h2"); if (!titulo) return null;
     const ref = document.createElement("span"); ref.className = "partida-ref";
     titulo.append(ref); return ref;
