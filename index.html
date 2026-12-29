@@ -1,1067 +1,1002 @@
 <!DOCTYPE html>
-<html lang="es">
+<html lang="es" data-theme="light">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Asistente APU — Construcción Chile</title>
+  <title>Asistente Web de APU — Construcción Chile</title>
   <style>
     :root {
+      --bg: #f6f8fb;
+      --surface: #ffffff;
+      --surface-alt: #eef2f8;
+      --text: #1e293b;
+      --text-muted: #64748b;
+      --border: #dce3ee;
+      --accent: #3b82f6;
+      --accent-soft: #e0edff;
+      --accent-hover: #2563eb;
+      --success: #10b981;
+      --success-soft: #dcfce7;
+      --warning: #f59e0b;
+      --warning-soft: #fef3c7;
+      --danger: #ef4444;
+      --danger-soft: #fee2e2;
+      --shadow: 0 8px 24px rgba(15, 23, 42, 0.06);
+      --radius: 14px;
+    }
+
+    [data-theme="dark"] {
       --bg: #0f172a;
       --surface: #1e293b;
-      --surface-2: #162032;
+      --surface-alt: #273449;
       --text: #f1f5f9;
-      --muted: #94a3b8;
-      --border: rgba(148, 163, 184, 0.22);
-      --accent: #38bdf8;
-      --accent-soft: rgba(56, 189, 248, 0.16);
-      --ok: #22c55e;
+      --text-muted: #94a3b8;
+      --border: #334155;
+      --accent: #60a5fa;
+      --accent-soft: #1e3a5f;
+      --accent-hover: #93c5fd;
+      --success: #34d399;
+      --success-soft: #064e3b;
+      --warning: #fbbf24;
+      --warning-soft: #451a03;
+      --danger: #f87171;
+      --danger-soft: #450a0a;
+      --shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
     }
 
-    body.theme-pastel {
-      --bg: #f8fafc;
-      --surface: #ffffff;
-      --surface-2: #f1f5f9;
-      --text: #0f172a;
-      --muted: #475569;
-      --border: rgba(15, 23, 42, 0.14);
-      --accent: #0284c7;
-      --accent-soft: rgba(2, 132, 199, 0.12);
-    }
-
-    * { box-sizing: border-box; }
-
+    * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
-      margin: 0;
-      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
       background: var(--bg);
       color: var(--text);
-      line-height: 1.45;
-    }
-
-    .app-header {
-      position: sticky;
-      top: 0;
-      z-index: 20;
-      background: var(--surface);
-      border-bottom: 1px solid var(--border);
-      padding: 10px 14px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-    }
-
-    .brand-title {
-      margin: 0;
-      font-size: 1rem;
-      font-weight: 700;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-
-    .nav-icons {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      flex-wrap: wrap;
-    }
-
-    .icon-btn {
-      width: 40px;
-      height: 40px;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      border-radius: 10px;
-      border: 1px solid var(--border);
-      background: var(--surface-2);
-      color: var(--text);
-      cursor: pointer;
-      padding: 0;
-    }
-
-    .icon-btn--sm {
-      width: 30px;
-      height: 30px;
-      border-radius: 8px;
-    }
-
-    .icon-btn.is-active,
-    .icon-btn[aria-pressed="true"] {
-      background: var(--accent-soft);
-      border-color: var(--accent);
-      color: var(--accent);
-    }
-
-    .is-spinning svg {
-      animation: spin 0.9s linear infinite;
-    }
-
-    @keyframes spin {
-      from { transform: rotate(0deg); }
-      to { transform: rotate(360deg); }
+      line-height: 1.5;
+      transition: background 0.25s, color 0.25s;
+      padding-bottom: 60px;
     }
 
     .container {
-      max-width: 1160px;
+      max-width: 1200px;
       margin: 0 auto;
-      padding: 14px;
-      display: grid;
-      gap: 12px;
-      position: relative;
+      padding: 16px;
     }
 
-    .print-header {
-      display: none;
-      border-bottom: 2px solid #0f172a;
-      padding-bottom: 8px;
-      margin-bottom: 6px;
-    }
-
-    .print-breakdown {
-      display: none;
-      margin-top: 8px;
-      border: 1px solid #cbd5e1;
-      border-radius: 8px;
-      padding: 10px 12px;
-      background: #f8fafc;
-      font-size: 0.9rem;
-    }
-
-    .toolbar {
+    header {
       display: flex;
-      gap: 8px;
       flex-wrap: wrap;
       align-items: center;
-    }
-
-    .search-input, select, input {
-      padding: 8px 10px;
-      border-radius: 9px;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 18px 22px;
+      background: var(--surface);
       border: 1px solid var(--border);
-      background: var(--surface);
-      color: var(--text);
-      font-size: 0.92rem;
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      margin-bottom: 18px;
     }
 
-    .search-input { flex: 1 1 240px; }
-
-    .btn-text {
-      padding: 7px 11px;
-      border-radius: 9px;
-      border: 1px solid var(--border);
-      background: var(--surface);
-      color: var(--text);
-      cursor: pointer;
-      font-size: 0.84rem;
-    }
-
-    .btn-primary {
-      padding: 9px 14px;
-      border-radius: 9px;
-      border: none;
-      background: var(--accent);
-      color: #06131c;
-      font-weight: 700;
-      cursor: pointer;
-    }
-
-    .guide-balloon {
-      position: sticky;
-      top: 66px;
-      z-index: 15;
-      padding: 10px 14px;
-      border-radius: 12px;
-      border: 1px solid var(--accent);
-      border-left: 5px solid var(--accent);
-      background: var(--surface);
-      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.22);
-      font-size: 0.88rem;
+    .brand {
       display: flex;
       align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      transition: transform 0.25s ease;
+      gap: 12px;
     }
 
-    .guide-balloon.is-moved {
-      transform: translateY(2px);
+    .brand-icon {
+      width: 44px;
+      height: 44px;
+      border-radius: 12px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 22px;
+      font-weight: 700;
     }
 
-    .module {
+    .brand h1 { font-size: 1.25rem; font-weight: 700; }
+    .brand p { font-size: 0.85rem; color: var(--text-muted); }
+
+    .header-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    button, .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 14px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 0.875rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.18s ease;
+    }
+
+    button:hover { background: var(--surface-alt); }
+    .btn-primary {
+      background: var(--accent);
+      color: #fff;
+      border-color: var(--accent);
+    }
+    .btn-primary:hover { background: var(--accent-hover); }
+    .btn-danger {
+      background: var(--danger-soft);
+      color: var(--danger);
+      border-color: transparent;
+    }
+    .btn-danger:hover { filter: brightness(0.95); }
+    .btn-success {
+      background: var(--success-soft);
+      color: var(--success);
+      border-color: transparent;
+    }
+    .btn-sm { padding: 5px 10px; font-size: 0.8rem; }
+
+    .grid-main {
+      display: grid;
+      grid-template-columns: 330px 1fr;
+      gap: 18px;
+      align-items: start;
+    }
+
+    @media (max-width: 900px) {
+      .grid-main { grid-template-columns: 1fr; }
+    }
+
+    .card {
       background: var(--surface);
       border: 1px solid var(--border);
-      border-radius: 12px;
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      margin-bottom: 16px;
       overflow: hidden;
     }
 
-    .module__header {
+    .card-header {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 10px;
-      padding: 10px 14px;
-      background: var(--surface-2);
+      padding: 14px 18px;
+      background: var(--surface-alt);
+      border-bottom: 1px solid var(--border);
+      cursor: pointer;
+      user-select: none;
     }
 
-    .module__title {
-      margin: 0;
+    .card-header h2 {
       font-size: 0.98rem;
-      font-weight: 600;
-    }
-
-    .module__body {
-      padding: 14px;
-      display: grid;
-      gap: 10px;
-    }
-
-    .module[data-collapsed="true"] .module__body { display: none; }
-
-    .chevron {
-      width: 18px;
-      height: 18px;
-      transition: transform 0.2s ease;
-    }
-
-    .module[data-collapsed="true"] .chevron { transform: rotate(-90deg); }
-
-    .grid-3 {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
-      gap: 10px;
-    }
-
-    .kpi-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(155px, 1fr));
-      gap: 10px;
-    }
-
-    .kpi {
-      background: var(--surface-2);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 10px 12px;
-    }
-
-    .kpi__head {
+      font-weight: 700;
       display: flex;
       align-items: center;
-      justify-content: space-between;
-      gap: 6px;
+      gap: 8px;
     }
 
-    .kpi__label { font-size: 0.78rem; color: var(--muted); }
-    .kpi__value { font-size: 1.15rem; font-weight: 700; margin-top: 2px; }
-    .kpi__sub { font-size: 0.72rem; color: var(--muted); margin-top: 2px; }
+    .card-body { padding: 16px 18px; }
+    .card.collapsed .card-body { display: none; }
+    .card-header .chevron { transition: transform 0.2s; font-size: 0.85rem; color: var(--text-muted); }
+    .card.collapsed .card-header .chevron { transform: rotate(-90deg); }
 
+    label {
+      display: block;
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      margin-bottom: 4px;
+    }
+
+    input, select {
+      width: 100%;
+      padding: 8px 10px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 0.9rem;
+      outline: none;
+      transition: border-color 0.15s;
+    }
+
+    input:focus, select:focus { border-color: var(--accent); }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+    }
+
+    .form-grid-4 {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+    }
+
+    @media (max-width: 640px) {
+      .form-grid-4 { grid-template-columns: repeat(2, 1fr); }
+    }
+
+    .apu-list {
+      max-height: 410px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    .apu-item {
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    .apu-item:hover { border-color: var(--accent); }
+    .apu-item.active {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+    }
+
+    .apu-item-title { font-weight: 700; font-size: 0.9rem; }
+    .apu-item-meta {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      margin-top: 3px;
+    }
+
+    .table-wrap { overflow-x: auto; margin-top: 10px; }
     table {
       width: 100%;
       border-collapse: collapse;
-      font-size: 0.88rem;
+      font-size: 0.85rem;
     }
 
     th, td {
-      text-align: left;
-      padding: 8px 6px;
+      padding: 9px 10px;
       border-bottom: 1px solid var(--border);
+      text-align: left;
     }
 
-    .row-actions {
+    th {
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      color: var(--text-muted);
+      background: var(--surface-alt);
+    }
+
+    td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 10px;
+      margin-top: 12px;
+    }
+
+    .kpi {
+      padding: 12px 14px;
+      border-radius: 12px;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+    }
+
+    .kpi-label { font-size: 0.75rem; color: var(--text-muted); font-weight: 600; }
+    .kpi-value { font-size: 1.15rem; font-weight: 800; margin-top: 2px; font-variant-numeric: tabular-nums; }
+    .kpi.highlight {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+    }
+    .kpi.highlight .kpi-value { color: var(--accent); }
+
+    /* Tour guiado con globos flotantes */
+    .tour-highlight {
+      position: relative;
+      z-index: 900;
+      box-shadow: 0 0 0 4px var(--accent), 0 0 24px rgba(59, 130, 246, 0.45) !important;
+      border-radius: var(--radius);
+      transition: box-shadow 0.25s ease;
+    }
+
+    .tour-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.35);
+      z-index: 850;
+      display: none;
+    }
+    .tour-backdrop.active { display: block; }
+
+    .tour-balloon {
+      position: fixed;
+      z-index: 950;
+      max-width: 340px;
+      width: calc(100vw - 32px);
+      background: var(--surface);
+      color: var(--text);
+      border: 2px solid var(--accent);
+      border-radius: 14px;
+      padding: 16px;
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.25);
+      display: none;
+      transition: top 0.3s ease, left 0.3s ease;
+    }
+    .tour-balloon.active { display: block; }
+    .tour-balloon h3 { font-size: 0.98rem; margin-bottom: 6px; color: var(--accent); }
+    .tour-balloon p { font-size: 0.86rem; color: var(--text-muted); margin-bottom: 12px; }
+    .tour-footer {
       display: flex;
-      gap: 4px;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
       flex-wrap: wrap;
     }
-
-    .table-wrap { overflow-x: auto; }
-    .muted { color: var(--muted); font-size: 0.85rem; }
-    .view-hidden { display: none !important; }
+    .tour-step-badge {
+      font-size: 0.75rem;
+      font-weight: 700;
+      color: var(--text-muted);
+    }
 
     @media print {
-      .app-header,
-      .toolbar,
-      .guide-balloon,
-      .module__toggle,
-      .btn-primary,
-      .btn-text,
-      .no-print {
-        display: none !important;
-      }
-
-      body {
-        background: #ffffff;
-        color: #0f172a;
-      }
-
-      .print-header,
-      .print-breakdown {
-        display: block;
-      }
-
-      .module {
-        break-inside: avoid;
-        border: 1px solid #cbd5e1;
-        background: #ffffff;
-      }
-
-      .module[data-collapsed="true"] .module__body {
-        display: grid;
-      }
-
-      .kpi {
-        background: #f8fafc;
-        border-color: #cbd5e1;
-      }
+      header .header-actions, .sidebar, .no-print, .tour-balloon, .tour-backdrop { display: none !important; }
+      .grid-main { grid-template-columns: 1fr; }
+      body { background: #fff; color: #000; padding: 0; }
+      .card { box-shadow: none; border: 1px solid #ccc; }
     }
   </style>
 </head>
 <body>
-  <header class="app-header">
-    <h1 class="brand-title">Asistente APU · Chile</h1>
-    <nav class="nav-icons" aria-label="Secciones APU">
-      <button type="button" class="icon-btn is-active" data-nav="all" title="Todo el flujo APU" aria-label="Todo el flujo APU">
-        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" /><rect x="14" y="3" width="7" height="7" /><rect x="3" y="14" width="7" height="7" /><rect x="14" y="14" width="7" height="7" /></svg>
-      </button>
-      <button type="button" class="icon-btn" data-nav="catalogo" title="Catálogo de partidas" aria-label="Catálogo de partidas">
-        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h16" /></svg>
-      </button>
-      <button type="button" class="icon-btn" data-nav="calculo" title="Cálculo APU y cuadrilla" aria-label="Cálculo APU y cuadrilla">
-        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="2" width="16" height="20" rx="2" /><path d="M8 6h8M8 10h8M8 14h4M16 14h0M8 18h4M16 18h0" /></svg>
-      </button>
-      <button type="button" class="icon-btn" data-nav="presupuesto" title="Presupuesto vinculado" aria-label="Presupuesto vinculado">
-        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" /></svg>
-      </button>
-      <button type="button" class="icon-btn" id="btnPrint" title="Imprimir presupuesto" aria-label="Imprimir presupuesto">
-        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 6 2 18 2 18 9" /><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" /><rect x="6" y="14" width="12" height="8" /></svg>
-      </button>
-      <button type="button" class="icon-btn" id="btnTheme" title="Tema claro / oscuro" aria-label="Tema claro / oscuro" aria-pressed="false">
-        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4" /><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" /></svg>
-      </button>
-    </nav>
-  </header>
-
-  <main class="container">
-    <div class="print-header" id="printHeader">
-      <h2 style="margin:0;">Presupuesto de Obra — Análisis de Precios Unitarios (APU)</h2>
-      <div class="muted" id="printMeta"></div>
-    </div>
-
-    <div class="toolbar">
-      <input type="text" id="obraNombre" placeholder="Nombre de la obra / proyecto (ej. Ampliación Taller)" style="flex:1 1 220px;" />
-      <input type="search" id="apuSearch" class="search-input" placeholder="Buscar partida, capítulo o código (ej. 03.01, Hormigón)..." />
-      <select id="chapterFilter">
-        <option value="">Todos los capítulos</option>
-      </select>
-      <button type="button" class="btn-text" id="btnToggleAll">Contraer todo</button>
-    </div>
-
-    <div class="guide-balloon" id="guideBalloon" role="status" aria-live="polite">
-      <span id="guideText"><strong>Paso 1 · Catálogo:</strong> Selecciona una partida para cargar sus costos base en CLP.</span>
-      <span class="muted" id="guideCount">0 partidas en presupuesto</span>
-    </div>
-
-    <section class="module" data-module-id="modCatalogo" data-section="catalogo" data-collapsed="false">
-      <header class="module__header">
-        <h2 class="module__title">Catálogo de Partidas APU</h2>
-        <button type="button" class="icon-btn module__toggle" aria-expanded="true" title="Expandir / Contraer" aria-label="Expandir / Contraer">
-          <svg class="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6" /></svg>
-        </button>
-      </header>
-      <div class="module__body">
-        <div class="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>Código</th>
-                <th>Capítulo</th>
-                <th>Partida</th>
-                <th>Unidad</th>
-                <th>PU Base</th>
-                <th class="no-print">Acción</th>
-              </tr>
-            </thead>
-            <tbody id="catalogoTbody"></tbody>
-          </table>
+  <div class="container">
+    <header id="sec-header">
+      <div class="brand">
+        <div class="brand-icon">📐</div>
+        <div>
+          <h1>Asistente Web de APU</h1>
+          <p>Análisis de Precios Unitarios — Construcción Chile</p>
         </div>
       </div>
-    </section>
-
-    <section class="module" data-module-id="modCalculo" data-section="calculo" data-collapsed="false">
-      <header class="module__header">
-        <h2 class="module__title">Calculadora APU y Cuadrilla</h2>
-        <button type="button" class="icon-btn module__toggle" aria-expanded="true" title="Expandir / Contraer" aria-label="Expandir / Contraer">
-          <svg class="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6" /></svg>
-        </button>
-      </header>
-      <div class="module__body">
-        <div class="grid-3">
-          <div>
-            <label class="muted">Partida seleccionada</label>
-            <input type="text" id="apuNombre" readonly />
-          </div>
-          <div>
-            <label class="muted">Materiales base (CLP / un)</label>
-            <input type="number" id="apuMat" min="0" step="100" />
-          </div>
-          <div>
-            <label class="muted">Pérdida materiales (%)</label>
-            <input type="number" id="apuLossPct" min="0" max="50" step="0.5" value="5" />
-          </div>
-          <div>
-            <label class="muted">Mano de obra directa (CLP / un)</label>
-            <input type="number" id="apuMo" min="0" step="100" />
-          </div>
-          <div>
-            <label class="muted">Leyes sociales / recargo MO (%)</label>
-            <input type="number" id="apuLeyes" min="0" max="120" step="1" value="35" />
-          </div>
-          <div>
-            <label class="muted">Equipos y herramientas (CLP / un)</label>
-            <input type="number" id="apuEq" min="0" step="100" />
-          </div>
-          <div>
-            <label class="muted">Cantidad para presupuesto</label>
-            <input type="number" id="apuCant" min="0.1" step="0.1" value="10" />
-          </div>
-          <div>
-            <label class="muted">PU Costo en UF (auto)</label>
-            <input type="number" id="apuPuUf" min="0" step="0.01" />
-          </div>
-        </div>
-
-        <div class="kpi" style="display:grid; gap:8px;">
-          <div class="muted"><strong>Rendimiento por cuadrilla (jornada diaria)</strong></div>
-          <div class="grid-3">
-            <div>
-              <label class="muted">Maestros en cuadrilla</label>
-              <input type="number" id="cuadMaestros" min="0" step="1" value="1" />
-            </div>
-            <div>
-              <label class="muted">Jornales / ayudantes</label>
-              <input type="number" id="cuadJornales" min="0" step="1" value="1" />
-            </div>
-            <div>
-              <label class="muted">Jornal diario maestro (CLP)</label>
-              <input type="number" id="tarifaMaestro" min="0" step="1000" value="45000" />
-            </div>
-            <div>
-              <label class="muted">Jornal diario ayudante (CLP)</label>
-              <input type="number" id="tarifaJornal" min="0" step="1000" value="32000" />
-            </div>
-            <div>
-              <label class="muted">Rendimiento diario (un / día)</label>
-              <input type="number" id="rendDia" min="0.1" step="0.5" value="12" />
-            </div>
-            <div style="display:flex; align-items:flex-end;">
-              <button type="button" class="btn-text" id="btnApplyCuadrilla" style="width:100%;">Aplicar MO a partida</button>
-            </div>
-          </div>
-          <div class="muted" id="cuadrillaSummary"></div>
-        </div>
-
-        <div class="kpi-grid" id="apuKpis"></div>
-        <div class="toolbar">
-          <button type="button" class="btn-primary" id="btnAddPresupuesto">Agregar al presupuesto</button>
-        </div>
+      <div class="header-actions">
+        <button id="btnStartTour" class="btn-primary">💡 Guía paso a paso</button>
+        <button id="btnTheme">🌙 Tema oscuro</button>
+        <button onclick="window.print()">🖨️ Imprimir / PDF</button>
+        <button id="btnExportJson">⬇️ Exportar JSON</button>
+        <label class="btn" style="margin:0; cursor:pointer;">
+          ⬆️ Importar JSON
+          <input id="inputImportJson" type="file" accept=".json" style="display:none;" />
+        </label>
       </div>
-    </section>
+    </header>
 
-    <section class="module" data-module-id="modPresupuesto" data-section="presupuesto" data-collapsed="false">
-      <header class="module__header">
-        <h2 class="module__title">Presupuesto Vinculado, GG/Utilidad y Respaldo</h2>
-        <button type="button" class="icon-btn module__toggle" aria-expanded="true" title="Expandir / Contraer" aria-label="Expandir / Contraer">
-          <svg class="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6" /></svg>
-        </button>
-      </header>
-      <div class="module__body">
-        <div class="grid-3">
-          <div>
-            <label class="muted">Gastos Generales (%)</label>
-            <input type="number" id="ggPct" min="0" max="60" step="0.5" value="12" />
+    <div class="grid-main">
+      <!-- Barra lateral: Catálogo de APUs -->
+      <aside class="sidebar">
+        <div class="card" id="sec-catalogo">
+          <div class="card-header" onclick="toggleCard(this)">
+            <h2>📚 Catálogo de APUs (<span id="apuCount">0</span>)</h2>
+            <span class="chevron">▼</span>
           </div>
-          <div>
-            <label class="muted">Utilidad (%)</label>
-            <input type="number" id="utilPct" min="0" max="60" step="0.5" value="10" />
-          </div>
-          <div class="toolbar" style="align-items:flex-end;">
-            <button type="button" class="btn-text" id="btnExportCsv">Exportar CSV</button>
-            <button type="button" class="btn-text" id="btnExportJson">Exportar JSON</button>
-            <label class="btn-text" style="cursor:pointer;">
-              Importar JSON
-              <input type="file" id="inputImportJson" accept=".json,application/json" style="display:none;" />
-            </label>
-            <button type="button" class="btn-text" id="btnClearPresupuesto">Limpiar</button>
+          <div class="card-body">
+            <label for="searchApu">Buscar partida (orden alfabético)</label>
+            <input id="searchApu" type="text" placeholder="Ej: Hormigón, Excavación, Pintura..." />
+            <div style="margin-top:10px; display:flex; gap:8px;">
+              <button id="btnNewApu" class="btn-primary btn-sm" style="flex:1; justify-content:center;">+ Nueva Partida</button>
+            </div>
+            <div class="apu-list" id="apuList"></div>
           </div>
         </div>
-        <div class="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>Código</th>
-                <th>Partida</th>
-                <th>Unidad</th>
-                <th>Cant.</th>
-                <th>PU Costo</th>
-                <th>Subtotal</th>
-                <th class="no-print">Acciones</th>
-              </tr>
-            </thead>
-            <tbody id="presupuestoTbody"></tbody>
-          </table>
+
+        <div class="card" id="sec-parametros">
+          <div class="card-header" onclick="toggleCard(this)">
+            <h2>⚙️ Parámetros Globales</h2>
+            <span class="chevron">▼</span>
+          </div>
+          <div class="card-body">
+            <div class="form-grid">
+              <div>
+                <label>Leyes Sociales (%)</label>
+                <input id="paramLS" type="number" step="0.5" min="0" value="35" />
+              </div>
+              <div>
+                <label>Gastos Generales (%)</label>
+                <input id="paramGG" type="number" step="0.5" min="0" value="15" />
+              </div>
+              <div>
+                <label>Utilidad (%)</label>
+                <input id="paramUT" type="number" step="0.5" min="0" value="10" />
+              </div>
+              <div>
+                <label>IVA (%)</label>
+                <input id="paramIVA" type="number" step="0.5" min="0" value="19" />
+              </div>
+            </div>
+            <p style="font-size:0.78rem; color:var(--text-muted); margin-top:10px;">
+              Las Leyes Sociales se aplican automáticamente sobre el subtotal de <strong>Mano de Obra</strong>.
+            </p>
+          </div>
         </div>
-        <div class="kpi-grid" id="presupuestoKpis"></div>
-        <div class="print-breakdown" id="printBreakdown"></div>
+      </aside>
+
+      <!-- Área principal: Editor y cálculo del APU activo -->
+      <main>
+        <div class="card" id="sec-detalle">
+          <div class="card-header" onclick="toggleCard(this)">
+            <h2>📝 Datos de la Partida</h2>
+            <span class="chevron">▼</span>
+          </div>
+          <div class="card-body">
+            <div class="form-grid-4">
+              <div style="grid-column: span 2;">
+                <label>Nombre de la partida</label>
+                <input id="apuName" type="text" placeholder="Ej: Hormigón de cimientos H20" />
+              </div>
+              <div>
+                <label>Capítulo / Especialidad</label>
+                <input id="apuCategory" type="text" placeholder="Ej: Obra Gruesa" />
+              </div>
+              <div>
+                <label>Unidad</label>
+                <select id="apuUnit">
+                  <option>m³</option>
+                  <option>m²</option>
+                  <option>ml</option>
+                  <option>un</option>
+                  <option>kg</option>
+                  <option>gl</option>
+                  <option>hh</option>
+                </select>
+              </div>
+            </div>
+            <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:12px;" class="no-print">
+              <button id="btnDuplicateApu" class="btn-sm">📋 Duplicar</button>
+              <button id="btnDeleteApu" class="btn-danger btn-sm">🗑️ Eliminar partida</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card" id="sec-recursos">
+          <div class="card-header" onclick="toggleCard(this)">
+            <h2>🧱 Recursos e Insumos del APU</h2>
+            <span class="chevron">▼</span>
+          </div>
+          <div class="card-body">
+            <form id="formAddItem" class="no-print" style="margin-bottom:14px;">
+              <div class="form-grid-4" style="grid-template-columns: 1.2fr 2fr 0.7fr 0.9fr 1fr;">
+                <div>
+                  <label>Tipo</label>
+                  <select id="itemType">
+                    <option value="Material">Material</option>
+                    <option value="Mano de Obra">Mano de Obra</option>
+                    <option value="Maquinaria">Maquinaria</option>
+                    <option value="Subcontrato">Subcontrato</option>
+                  </select>
+                </div>
+                <div>
+                  <label>Descripción</label>
+                  <input id="itemDesc" type="text" placeholder="Ej: Cemento especial 25 kg" required />
+                </div>
+                <div>
+                  <label>Unidad</label>
+                  <input id="itemUnit" type="text" placeholder="saco, hh, m³" required />
+                </div>
+                <div>
+                  <label>Rendimiento</label>
+                  <input id="itemQty" type="number" step="0.001" min="0" placeholder="1.0" required />
+                </div>
+                <div>
+                  <label>Precio Unit. (CLP)</label>
+                  <input id="itemPrice" type="number" step="1" min="0" placeholder="4500" required />
+                </div>
+              </div>
+              <div style="margin-top:10px; display:flex; justify-content:flex-end;">
+                <button type="submit" class="btn-success btn-sm">+ Agregar recurso</button>
+              </div>
+            </form>
+
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Tipo</th>
+                    <th>Descripción</th>
+                    <th>Un.</th>
+                    <th class="num">Rend.</th>
+                    <th class="num">P. Unit. (CLP)</th>
+                    <th class="num">Subtotal (CLP)</th>
+                    <th class="no-print"></th>
+                  </tr>
+                </thead>
+                <tbody id="itemsTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <div class="card" id="sec-resumen">
+          <div class="card-header" onclick="toggleCard(this)">
+            <h2>💰 Resumen de Costos y Precio Unitario</h2>
+            <span class="chevron">▼</span>
+          </div>
+          <div class="card-body">
+            <div class="kpi-grid">
+              <div class="kpi">
+                <div class="kpi-label">Materiales</div>
+                <div class="kpi-value" id="kpiMat">$0</div>
+              </div>
+              <div class="kpi">
+                <div class="kpi-label">Mano de Obra (+ LS)</div>
+                <div class="kpi-value" id="kpiMO">$0</div>
+              </div>
+              <div class="kpi">
+                <div class="kpi-label">Maquinaria / Equipos</div>
+                <div class="kpi-value" id="kpiMaq">$0</div>
+              </div>
+              <div class="kpi">
+                <div class="kpi-label">Subcontratos</div>
+                <div class="kpi-value" id="kpiSub">$0</div>
+              </div>
+            </div>
+
+            <div class="kpi-grid" style="margin-top:12px;">
+              <div class="kpi">
+                <div class="kpi-label">Costo Directo</div>
+                <div class="kpi-value" id="kpiCD">$0</div>
+              </div>
+              <div class="kpi">
+                <div class="kpi-label">Gastos Generales</div>
+                <div class="kpi-value" id="kpiGG">$0</div>
+              </div>
+              <div class="kpi">
+                <div class="kpi-label">Utilidad</div>
+                <div class="kpi-value" id="kpiUT">$0</div>
+              </div>
+              <div class="kpi highlight">
+                <div class="kpi-label">Precio Unitario Neto</div>
+                <div class="kpi-value" id="kpiNeto">$0</div>
+              </div>
+              <div class="kpi highlight">
+                <div class="kpi-label">Total c/ IVA</div>
+                <div class="kpi-value" id="kpiTotal">$0</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <!-- Tour guiado -->
+  <div id="tourBackdrop" class="tour-backdrop"></div>
+  <div id="tourBalloon" class="tour-balloon">
+    <h3 id="tourTitle">Título</h3>
+    <p id="tourText">Texto explicativo.</p>
+    <div class="tour-footer">
+      <span class="tour-step-badge" id="tourBadge">Paso 1 de 5</span>
+      <div style="display:flex; gap:6px;">
+        <button id="tourPrev" class="btn-sm">Anterior</button>
+        <button id="tourNext" class="btn-primary btn-sm">Siguiente</button>
+        <button id="tourEnd" class="btn-danger btn-sm">Terminar tour</button>
       </div>
-    </section>
-  </main>
+    </div>
+  </div>
 
   <script>
-    const APU_STORAGE_KEY = "apu_chile_state_v3";
-    const APU_COLLAPSED_KEY = "apu_chile_collapsed_v3";
-    const UF_CACHE_KEY = "apu_chile_uf_cache_v1";
+    const STORAGE_KEY = "asistente_apu_chile_v1";
 
-    const APU_CATALOGO = [
-      { code: "01.01", cap: "Instalación de faenas", name: "Cierro perimetral provisorio OSB", unit: "m", mat: 14500, mo: 6800, eq: 900 },
-      { code: "01.02", cap: "Instalación de faenas", name: "Empalme eléctrico provisorio obra", unit: "gl", mat: 185000, mo: 95000, eq: 12000 },
-      { code: "01.03", cap: "Instalación de faenas", name: "Caseta bodega y oficina faena", unit: "m2", mat: 64000, mo: 28000, eq: 4500 },
-      { code: "02.01", cap: "Movimientos de tierra", name: "Excavación en zanja a mano (0-1.5m)", unit: "m3", mat: 0, mo: 18500, eq: 2200 },
-      { code: "02.02", cap: "Movimientos de tierra", name: "Relleno compactado con material de empréstito", unit: "m3", mat: 16500, mo: 9200, eq: 6400 },
-      { code: "02.03", cap: "Movimientos de tierra", name: "Retiro de escombros a botadero autorizado", unit: "m3", mat: 4500, mo: 7800, eq: 11200 },
-      { code: "03.01", cap: "Hormigones", name: "Hormigón G25 en sobrecimiento", unit: "m3", mat: 108000, mo: 24000, eq: 8500 },
-      { code: "03.02", cap: "Hormigones", name: "Emplantillado hormigón H10 (e=5cm)", unit: "m3", mat: 86000, mo: 19000, eq: 5500 },
-      { code: "03.03", cap: "Hormigones", name: "Radier afinado hormigón G20 (e=10cm)", unit: "m2", mat: 14800, mo: 6400, eq: 2400 },
-      { code: "03.04", cap: "Hormigones", name: "Moldaje madera pino en fundación", unit: "m2", mat: 11200, mo: 9800, eq: 1100 },
-      { code: "04.01", cap: "Albañilería", name: "Muro bloque hormigón 15cm", unit: "m2", mat: 22000, mo: 13500, eq: 1400 },
-      { code: "04.02", cap: "Albañilería", name: "Muro ladrillo fiscal a la vista", unit: "m2", mat: 28500, mo: 17500, eq: 1600 },
-      { code: "04.03", cap: "Albañilería", name: "Tabique volcanita 15mm doble cara", unit: "m2", mat: 18900, mo: 10400, eq: 1200 },
-      { code: "05.01", cap: "Techumbre", name: "Cubierta zincalum PV4 0.4mm", unit: "m2", mat: 12900, mo: 6200, eq: 950 },
-      { code: "05.02", cap: "Techumbre", name: "Cercha madera pino IPV 2x4", unit: "un", mat: 32000, mo: 16500, eq: 1800 },
-      { code: "05.03", cap: "Techumbre", name: "Canaleta PVC y bajada aguas lluvias", unit: "m", mat: 9600, mo: 5100, eq: 600 },
-      { code: "06.01", cap: "Terminaciones", name: "Pintura látex interior 2 manos", unit: "m2", mat: 3400, mo: 3900, eq: 350 },
-      { code: "06.02", cap: "Terminaciones", name: "Porcelanato piso 60x60 con adhesivo", unit: "m2", mat: 21500, mo: 12800, eq: 1500 },
-      { code: "06.03", cap: "Terminaciones", name: "Revestimiento cerámico muro baño", unit: "m2", mat: 16200, mo: 11400, eq: 1200 },
-      { code: "07.01", cap: "Instalaciones", name: "Punto eléctrico alumbrado PVC conduit", unit: "pto", mat: 14200, mo: 18500, eq: 1400 },
-      { code: "07.02", cap: "Instalaciones", name: "Matriz agua potable PPR 25mm", unit: "m", mat: 7800, mo: 6900, eq: 900 },
-      { code: "07.03", cap: "Instalaciones", name: "Alcantarillado PVC sanitario 110mm", unit: "m", mat: 12400, mo: 8600, eq: 1100 },
-      { code: "08.01", cap: "Pavimentos y cierres", name: "Portón metálico corredera taller", unit: "m2", mat: 54000, mo: 26000, eq: 4800 },
-      { code: "08.02", cap: "Pavimentos y cierres", name: "Aseo y entrega final de obra", unit: "m2", mat: 900, mo: 2400, eq: 400 }
+    const DEFAULT_APUS = [
+      {
+        id: "apu-1",
+        name: "Excavación en zanja terreno común",
+        category: "Movimiento de Tierras",
+        unit: "m³",
+        items: [
+          { type: "Mano de Obra", desc: "Jornal excavador", unit: "hh", qty: 1.8, price: 4200 },
+          { type: "Maquinaria", desc: "Herramientas menores (chuzo, pala, carretilla)", unit: "gl", qty: 1, price: 850 }
+        ]
+      },
+      {
+        id: "apu-2",
+        name: "Hormigón de cimientos H20",
+        category: "Obra Gruesa",
+        unit: "m³",
+        items: [
+          { type: "Material", desc: "Cemento grado corriente 25 kg", unit: "saco", qty: 12, price: 4590 },
+          { type: "Material", desc: "Ripio 3/4"", unit: "m³", qty: 0.78, price: 18500 },
+          { type: "Material", desc: "Arena gruesa", unit: "m³", qty: 0.52, price: 17500 },
+          { type: "Material", desc: "Agua de amasado", unit: "m³", qty: 0.18, price: 1500 },
+          { type: "Mano de Obra", desc: "Concretero / Jornal", unit: "hh", qty: 2.5, price: 4600 },
+          { type: "Maquinaria", desc: "Betonera 150 L + vibrador de inmersión", unit: "hr", qty: 0.6, price: 6500 }
+        ]
+      },
+      {
+        id: "apu-3",
+        name: "Radier afinado e=10 cm",
+        category: "Obra Gruesa",
+        unit: "m²",
+        items: [
+          { type: "Material", desc: "Hormigón H20 premezclado", unit: "m³", qty: 0.105, price: 98000 },
+          { type: "Material", desc: "Polietileno 0,2 mm", unit: "m²", qty: 1.1, price: 480 },
+          { type: "Mano de Obra", desc: "Maestro albañil", unit: "hh", qty: 0.45, price: 6800 },
+          { type: "Mano de Obra", desc: "Ayudante", unit: "hh", qty: 0.45, price: 4300 }
+        ]
+      },
+      {
+        id: "apu-4",
+        name: "Pintura esmalte al agua (2 manos)",
+        category: "Terminaciones",
+        unit: "m²",
+        items: [
+          { type: "Material", desc: "Esmalte al agua interior/exterior", unit: "gl", qty: 0.08, price: 24990 },
+          { type: "Material", desc: "Rodillo, brocha y huincha de enmascarar", unit: "gl", qty: 1, price: 320 },
+          { type: "Mano de Obra", desc: "Maestro pintor", unit: "hh", qty: 0.28, price: 6200 }
+        ]
+      }
     ];
 
-    let state = loadState();
-    let ufInfo = loadUfCache();
-    let ufLoading = false;
-    let selectedCode = APU_CATALOGO[0].code;
-
-    function todayChileISO() {
-      return new Intl.DateTimeFormat("sv-SE", { timeZone: "America/Santiago" }).format(new Date());
-    }
-
-    function loadUfCache() {
-      try {
-        const raw = localStorage.getItem(UF_CACHE_KEY);
-        if (raw) return JSON.parse(raw);
-      } catch (e) { console.error(e); }
-      return { valor: null, fecha: null, fuente: "sin_datos" };
-    }
-
-    function saveUfCache(info) {
-      ufInfo = info;
-      try { localStorage.setItem(UF_CACHE_KEY, JSON.stringify(info)); }
-      catch (e) { console.error(e); }
-    }
-
-    async function actualizarUF() {
-      ufLoading = true;
-      renderCalcKpis();
-      renderPresupuesto();
-      try {
-        const res = await fetch("https://mindicador.cl/api/uf", { cache: "no-store" });
-        if (!res.ok) throw new Error("HTTP " + res.status);
-        const data = await res.json();
-        const ultimo = data && Array.isArray(data.serie) && data.serie[0];
-        if (!ultimo || typeof ultimo.valor !== "number") throw new Error("Respuesta UF inválida");
-        const fechaSolo = String(ultimo.fecha || "").slice(0, 10) || todayChileISO();
-        saveUfCache({ valor: ultimo.valor, fecha: fechaSolo, fuente: "live" });
-      } catch (err) {
-        console.warn("UF en vivo no disponible:", err);
-        saveUfCache({
-          valor: ufInfo.valor,
-          fecha: ufInfo.fecha,
-          fuente: ufInfo.valor ? "cache" : "sin_datos"
-        });
-      } finally {
-        ufLoading = false;
-        renderCalcKpis();
-        renderPresupuesto();
-      }
-    }
+    let state = {
+      theme: "light",
+      params: { ls: 35, gg: 15, ut: 10, iva: 19 },
+      apus: DEFAULT_APUS,
+      activeId: "apu-2"
+    };
 
     function loadState() {
       try {
-        const raw = localStorage.getItem(APU_STORAGE_KEY);
-        if (raw) return JSON.parse(raw);
-      } catch (e) { console.error(e); }
-      return {
-        obra: "Obra sin nombre",
-        presupuesto: [],
-        leyes: 35,
-        lossPct: 5,
-        ggPct: 12,
-        utilPct: 10,
-        themePastel: false
-      };
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && Array.isArray(parsed.apus) && parsed.apus.length) {
+            state = { ...state, ...parsed };
+          }
+        }
+      } catch (e) {
+        console.warn("No se pudo cargar localStorage:", e);
+      }
+      document.documentElement.setAttribute("data-theme", state.theme);
+      document.getElementById("btnTheme").textContent = state.theme === "dark" ? "☀️ Tema claro" : "🌙 Tema oscuro";
+      document.getElementById("paramLS").value = state.params.ls;
+      document.getElementById("paramGG").value = state.params.gg;
+      document.getElementById("paramUT").value = state.params.ut;
+      document.getElementById("paramIVA").value = state.params.iva;
     }
 
     function saveState() {
-      localStorage.setItem(APU_STORAGE_KEY, JSON.stringify(state));
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     }
 
-    function formatCLP(n) {
-      return new Intl.NumberFormat("es-CL", { style: "currency", currency: "CLP", maximumFractionDigits: 0 }).format(n || 0);
+    function clp(num) {
+      return "$" + Math.round(num || 0).toLocaleString("es-CL");
     }
 
-    function formatUF(n) {
-      if (typeof n !== "number" || Number.isNaN(n)) return "Sin dato";
-      return new Intl.NumberFormat("es-CL", { style: "currency", currency: "CLP", minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n);
+    function toggleCard(headerEl) {
+      headerEl.parentElement.classList.toggle("collapsed");
     }
 
-    function setGuide(text) {
-      const el = document.getElementById("guideText");
-      const balloon = document.getElementById("guideBalloon");
-      if (el) el.innerHTML = text;
-      if (balloon) {
-        balloon.classList.add("is-moved");
-        setTimeout(() => balloon.classList.remove("is-moved"), 260);
-      }
-      updateGuideCount();
-      updatePrintMeta();
+    function getActiveApu() {
+      return state.apus.find(a => a.id === state.activeId) || state.apus[0];
     }
 
-    function updateGuideCount() {
-      const el = document.getElementById("guideCount");
-      if (el) el.textContent = `${state.presupuesto.length} partidas en presupuesto`;
-    }
-
-    function updatePrintMeta() {
-      const meta = document.getElementById("printMeta");
-      if (meta) {
-        const obra = (document.getElementById("obraNombre").value || state.obra || "Obra sin nombre").trim();
-        const ufTxt = ufInfo.valor ? `${formatUF(ufInfo.valor)} (${ufInfo.fecha})` : "sin dato";
-        meta.textContent = `Obra: ${obra} · Fecha: ${todayChileISO()} · UF: ${ufTxt} · GG: ${state.ggPct ?? 12}% · Utilidad: ${state.utilPct ?? 10}%`;
-      }
-    }
-
-    function loadCollapsed() {
-      try { return JSON.parse(localStorage.getItem(APU_COLLAPSED_KEY) || "{}"); }
-      catch { return {}; }
-    }
-
-    function setModuleCollapsed(mod, collapsed, persist = true) {
-      mod.dataset.collapsed = String(collapsed);
-      const btn = mod.querySelector(".module__toggle");
-      if (btn) btn.setAttribute("aria-expanded", String(!collapsed));
-      if (persist) {
-        const saved = loadCollapsed();
-        saved[mod.dataset.moduleId] = collapsed;
-        localStorage.setItem(APU_COLLAPSED_KEY, JSON.stringify(saved));
-      }
-    }
-
-    function initModules() {
-      const saved = loadCollapsed();
-      document.querySelectorAll(".module[data-module-id]").forEach((mod) => {
-        const id = mod.dataset.moduleId;
-        const val = Object.prototype.hasOwnProperty.call(saved, id) ? Boolean(saved[id]) : false;
-        setModuleCollapsed(mod, val, false);
-        mod.querySelector(".module__toggle")?.addEventListener("click", () => {
-          setModuleCollapsed(mod, mod.dataset.collapsed !== "true", true);
-          syncToggleAllLabel();
-        });
+    function calcTotals(apu) {
+      let mat = 0, mo = 0, maq = 0, sub = 0;
+      apu.items.forEach(it => {
+        const st = (Number(it.qty) || 0) * (Number(it.price) || 0);
+        if (it.type === "Material") mat += st;
+        else if (it.type === "Mano de Obra") mo += st;
+        else if (it.type === "Maquinaria") maq += st;
+        else sub += st;
       });
-      syncToggleAllLabel();
+      const moConLS = mo * (1 + (Number(state.params.ls) || 0) / 100);
+      const cd = mat + moConLS + maq + sub;
+      const gg = cd * ((Number(state.params.gg) || 0) / 100);
+      const ut = (cd + gg) * ((Number(state.params.ut) || 0) / 100);
+      const neto = cd + gg + ut;
+      const total = neto * (1 + (Number(state.params.iva) || 0) / 100);
+      return { mat, moConLS, maq, sub, cd, gg, ut, neto, total };
     }
 
-    function syncToggleAllLabel() {
-      const mods = [...document.querySelectorAll(".module[data-module-id]")];
-      const allCollapsed = mods.every((m) => m.dataset.collapsed === "true");
-      document.getElementById("btnToggleAll").textContent = allCollapsed ? "Expandir todo" : "Contraer todo";
-    }
+    function renderApuList() {
+      const q = document.getElementById("searchApu").value.trim().toLowerCase();
+      const sorted = [...state.apus]
+        .filter(a => a.name.toLowerCase().includes(q) || a.category.toLowerCase().includes(q))
+        .sort((a, b) => a.name.localeCompare(b.name, "es"));
 
-    function calcCuadrilla() {
-      const m = Number(document.getElementById("cuadMaestros").value || 0);
-      const j = Number(document.getElementById("cuadJornales").value || 0);
-      const tm = Number(document.getElementById("tarifaMaestro").value || 0);
-      const tj = Number(document.getElementById("tarifaJornal").value || 0);
-      const rend = Math.max(0.1, Number(document.getElementById("rendDia").value || 1));
-      const costoDia = m * tm + j * tj;
-      const moUnit = Math.round(costoDia / rend);
-      document.getElementById("cuadrillaSummary").textContent =
-        `Costo cuadrilla/día: ${formatCLP(costoDia)} · MO unitaria estimada: ${formatCLP(moUnit)} por unidad (${rend} un/día).`;
-      return moUnit;
-    }
+      document.getElementById("apuCount").textContent = sorted.length;
+      const listEl = document.getElementById("apuList");
+      listEl.innerHTML = "";
 
-    function calcPU() {
-      const matBase = Number(document.getElementById("apuMat").value || 0);
-      const lossPct = Number(document.getElementById("apuLossPct").value || 0);
-      const matTotal = matBase * (1 + lossPct / 100);
-      const mo = Number(document.getElementById("apuMo").value || 0);
-      const leyes = Number(document.getElementById("apuLeyes").value || 0);
-      const eq = Number(document.getElementById("apuEq").value || 0);
-      const moTotal = mo * (1 + leyes / 100);
-      const pu = Math.round(matTotal + moTotal + eq);
-      return { matBase, matTotal, mo, moTotal, eq, pu };
-    }
-
-    function syncPuUfInput() {
-      const { pu } = calcPU();
-      const ufRate = Number(ufInfo?.valor);
-      const inputUf = document.getElementById("apuPuUf");
-      if (ufRate > 0) inputUf.value = (pu / ufRate).toFixed(2);
-      else inputUf.value = "";
-    }
-
-    function selectPartida(code) {
-      const item = APU_CATALOGO.find((x) => x.code === code) || APU_CATALOGO[0];
-      selectedCode = item.code;
-      document.getElementById("apuNombre").value = `${item.code} - ${item.name} (${item.unit})`;
-      document.getElementById("apuMat").value = item.mat;
-      document.getElementById("apuLossPct").value = state.lossPct ?? 5;
-      document.getElementById("apuMo").value = item.mo;
-      document.getElementById("apuLeyes").value = state.leyes ?? 35;
-      document.getElementById("apuEq").value = item.eq;
-      calcCuadrilla();
-      syncPuUfInput();
-      renderCalcKpis();
-      setGuide(`<strong>Paso 2 · Cálculo APU:</strong> Ajusta pérdida de materiales, cuadrilla o UF para <em>${item.name}</em>.`);
-    }
-
-    function renderCalcKpis() {
-      const { matTotal, moTotal, eq, pu } = calcPU();
-      const cant = Number(document.getElementById("apuCant").value || 0);
-      const ufRate = Number(ufInfo?.valor);
-      const ufSub = ufLoading ? "Actualizando..." : (ufInfo.fuente === "live" ? `Al ${ufInfo.fecha} (vivo)` : (ufInfo.fuente === "cache" ? `Al ${ufInfo.fecha} (caché)` : "Sin dato"));
-      const puUfTxt = ufRate > 0 ? `${(pu / ufRate).toFixed(2)} UF` : "Sin UF";
-
-      document.getElementById("apuKpis").innerHTML = `
-        <div class="kpi"><div class="kpi__label">Materiales + Pérdida</div><div class="kpi__value">${formatCLP(matTotal)}</div></div>
-        <div class="kpi"><div class="kpi__label">MO + Leyes</div><div class="kpi__value">${formatCLP(moTotal)}</div></div>
-        <div class="kpi"><div class="kpi__label">Equipos</div><div class="kpi__value">${formatCLP(eq)}</div></div>
-        <div class="kpi"><div class="kpi__label">PU Costo / Subtotal</div><div class="kpi__value">${formatCLP(pu)} · ${formatCLP(pu * cant)}</div><div class="kpi__sub">${puUfTxt}</div></div>
-        <div class="kpi">
-          <div class="kpi__head">
-            <span class="kpi__label">Valor UF</span>
-            <button type="button" class="icon-btn icon-btn--sm ${ufLoading ? "is-spinning" : ""}" onclick="actualizarUF()" title="Actualizar UF ahora" aria-label="Actualizar UF ahora">
-              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 1 1-2.64-6.36" /><polyline points="21 3 21 9 15 9" /></svg>
-            </button>
+      sorted.forEach(a => {
+        const t = calcTotals(a);
+        const div = document.createElement("div");
+        div.className = "apu-item" + (a.id === state.activeId ? " active" : "");
+        div.innerHTML = `
+          <div class="apu-item-title">${a.name}</div>
+          <div class="apu-item-meta">
+            <span>${a.category} • ${a.unit}</span>
+            <strong>${clp(t.neto)}</strong>
           </div>
-          <div class="kpi__value">${formatUF(ufInfo.valor)}</div>
-          <div class="kpi__sub">${ufSub}</div>
-        </div>
-      `;
-    }
-
-    function renderCatalogo() {
-      const q = (document.getElementById("apuSearch").value || "").trim().toLowerCase();
-      const cap = document.getElementById("chapterFilter").value;
-      const lossFactor = 1 + (state.lossPct ?? 5) / 100;
-      const moFactor = 1 + (state.leyes ?? 35) / 100;
-
-      const rows = APU_CATALOGO.filter((x) => {
-        const matchCap = !cap || x.cap === cap;
-        const matchQ = !q || `${x.code} ${x.cap} ${x.name}`.toLowerCase().includes(q);
-        return matchCap && matchQ;
-      });
-
-      document.getElementById("catalogoTbody").innerHTML = rows.map((x) => {
-        const puBase = Math.round(x.mat * lossFactor + x.mo * moFactor + x.eq);
-        return `
-          <tr>
-            <td>${x.code}</td>
-            <td>${x.cap}</td>
-            <td>${x.name}</td>
-            <td>${x.unit}</td>
-            <td>${formatCLP(puBase)}</td>
-            <td class="no-print"><button type="button" class="btn-text" onclick="selectPartida('${x.code}')">Cargar</button></td>
-          </tr>
         `;
-      }).join("");
+        div.onclick = () => {
+          state.activeId = a.id;
+          saveState();
+          renderAll();
+        };
+        listEl.appendChild(div);
+      });
     }
 
-    function renderPresupuesto() {
-      const tbody = document.getElementById("presupuestoTbody");
-      tbody.innerHTML = state.presupuesto.map((item, idx) => `
-        <tr>
-          <td>${item.code}</td>
-          <td>${item.name}</td>
-          <td>${item.unit || "un"}</td>
-          <td>${item.cant}</td>
-          <td>${formatCLP(item.pu)}</td>
-          <td>${formatCLP(item.pu * item.cant)}</td>
-          <td class="no-print">
-            <div class="row-actions">
-              <button type="button" class="btn-text" onclick="editItemCant(${idx})">Editar</button>
-              <button type="button" class="btn-text" onclick="duplicateItem(${idx})">Duplicar</button>
-              <button type="button" class="btn-text" onclick="removeItem(${idx})">✕</button>
-            </div>
+    function renderActiveApu() {
+      const apu = getActiveApu();
+      if (!apu) return;
+
+      document.getElementById("apuName").value = apu.name;
+      document.getElementById("apuCategory").value = apu.category;
+      document.getElementById("apuUnit").value = apu.unit;
+
+      const tbody = document.getElementById("itemsTableBody");
+      tbody.innerHTML = "";
+      apu.items.forEach((it, idx) => {
+        const st = (Number(it.qty) || 0) * (Number(it.price) || 0);
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+          <td>${it.type}</td>
+          <td>${it.desc}</td>
+          <td>${it.unit}</td>
+          <td class="num">${Number(it.qty).toLocaleString("es-CL", { maximumFractionDigits: 3 })}</td>
+          <td class="num">${clp(it.price)}</td>
+          <td class="num"><strong>${clp(st)}</strong></td>
+          <td class="no-print" style="text-align:right;">
+            <button class="btn-danger btn-sm" onclick="removeItem(${idx})">✕</button>
           </td>
-        </tr>
-      `).join("");
+        `;
+        tbody.appendChild(tr);
+      });
 
-      const costoDirecto = state.presupuesto.reduce((acc, x) => acc + x.pu * x.cant, 0);
-      const ggPct = Number(document.getElementById("ggPct").value || 0);
-      const utilPct = Number(document.getElementById("utilPct").value || 0);
-      const ggMonto = Math.round(costoDirecto * (ggPct / 100));
-      const utilMonto = Math.round(costoDirecto * (utilPct / 100));
-      const netoFinal = costoDirecto + ggMonto + utilMonto;
-      const iva = Math.round(netoFinal * 0.19);
-      const bruto = netoFinal + iva;
-      const ufRate = Number(ufInfo?.valor);
-      const brutoUf = ufRate > 0 ? ` · ${(bruto / ufRate).toFixed(2)} UF` : "";
-
-      document.getElementById("presupuestoKpis").innerHTML = `
-        <div class="kpi"><div class="kpi__label">Costo Directo</div><div class="kpi__value">${formatCLP(costoDirecto)}</div></div>
-        <div class="kpi"><div class="kpi__label">GG (${ggPct}%) + Util. (${utilPct}%)</div><div class="kpi__value">${formatCLP(ggMonto + utilMonto)}</div></div>
-        <div class="kpi"><div class="kpi__label">Total Neto</div><div class="kpi__value">${formatCLP(netoFinal)}</div></div>
-        <div class="kpi"><div class="kpi__label">Total Bruto (IVA 19%)</div><div class="kpi__value">${formatCLP(bruto)}</div><div class="kpi__sub">${brutoUf.replace(" · ", "")}</div></div>
-      `;
-
-      document.getElementById("printBreakdown").innerHTML = `
-        <strong>Resumen de Totales:</strong>
-        Costo Directo: ${formatCLP(costoDirecto)} ·
-        GG (${ggPct}%): ${formatCLP(ggMonto)} ·
-        Utilidad (${utilPct}%): ${formatCLP(utilMonto)} ·
-        Total Neto: ${formatCLP(netoFinal)} ·
-        IVA (19%): ${formatCLP(iva)} ·
-        <strong>Total Bruto: ${formatCLP(bruto)}${brutoUf}</strong>
-      `;
-
-      updateGuideCount();
-      updatePrintMeta();
+      const t = calcTotals(apu);
+      document.getElementById("kpiMat").textContent = clp(t.mat);
+      document.getElementById("kpiMO").textContent = clp(t.moConLS);
+      document.getElementById("kpiMaq").textContent = clp(t.maq);
+      document.getElementById("kpiSub").textContent = clp(t.sub);
+      document.getElementById("kpiCD").textContent = clp(t.cd);
+      document.getElementById("kpiGG").textContent = clp(t.gg);
+      document.getElementById("kpiUT").textContent = clp(t.ut);
+      document.getElementById("kpiNeto").textContent = clp(t.neto);
+      document.getElementById("kpiTotal").textContent = clp(t.total);
     }
 
-    window.actualizarUF = actualizarUF;
-    window.selectPartida = selectPartida;
+    function renderAll() {
+      renderApuList();
+      renderActiveApu();
+    }
 
-    window.editItemCant = function (idx) {
-      const item = state.presupuesto[idx];
-      if (!item) return;
-      const next = prompt(`Nueva cantidad para ${item.name} (${item.unit || "un"}):`, item.cant);
-      if (next === null) return;
-      const num = Number(next);
-      if (!Number.isFinite(num) || num <= 0) return;
-      item.cant = num;
+    window.removeItem = function(idx) {
+      const apu = getActiveApu();
+      if (!apu) return;
+      apu.items.splice(idx, 1);
       saveState();
-      renderPresupuesto();
+      renderAll();
     };
 
-    window.duplicateItem = function (idx) {
-      const item = state.presupuesto[idx];
-      if (!item) return;
-      state.presupuesto.splice(idx + 1, 0, { ...item });
-      saveState();
-      renderPresupuesto();
-    };
+    // Eventos
+    document.getElementById("searchApu").addEventListener("input", renderApuList);
 
-    window.removeItem = function (idx) {
-      state.presupuesto.splice(idx, 1);
-      saveState();
-      renderPresupuesto();
-    };
-
-    const caps = [...new Set(APU_CATALOGO.map((x) => x.cap))];
-    document.getElementById("chapterFilter").innerHTML += caps.map((c) => `<option value="${c}">${c}</option>`).join("");
-
-    document.getElementById("obraNombre").value = state.obra || "";
-    document.getElementById("apuLossPct").value = state.lossPct ?? 5;
-    document.getElementById("ggPct").value = state.ggPct ?? 12;
-    document.getElementById("utilPct").value = state.utilPct ?? 10;
-
-    document.getElementById("obraNombre").addEventListener("input", (e) => {
-      state.obra = e.target.value;
-      saveState();
-      updatePrintMeta();
-    });
-
-    ["ggPct", "utilPct"].forEach((id) => {
+    ["paramLS", "paramGG", "paramUT", "paramIVA"].forEach(id => {
       document.getElementById(id).addEventListener("input", () => {
-        state.ggPct = Number(document.getElementById("ggPct").value || 0);
-        state.utilPct = Number(document.getElementById("utilPct").value || 0);
+        state.params.ls = Number(document.getElementById("paramLS").value) || 0;
+        state.params.gg = Number(document.getElementById("paramGG").value) || 0;
+        state.params.ut = Number(document.getElementById("paramUT").value) || 0;
+        state.params.iva = Number(document.getElementById("paramIVA").value) || 0;
         saveState();
-        renderPresupuesto();
+        renderAll();
       });
     });
 
-    ["cuadMaestros", "cuadJornales", "tarifaMaestro", "tarifaJornal", "rendDia"].forEach((id) => {
-      document.getElementById(id).addEventListener("input", calcCuadrilla);
-    });
-
-    document.getElementById("btnApplyCuadrilla").addEventListener("click", () => {
-      document.getElementById("apuMo").value = calcCuadrilla();
-      syncPuUfInput();
-      renderCalcKpis();
-      setGuide("<strong>Cuadrilla aplicada:</strong> Se actualizó la mano de obra directa con el rendimiento diario.");
-    });
-
-    ["apuMat", "apuLossPct", "apuMo", "apuLeyes", "apuEq", "apuCant"].forEach((id) => {
+    ["apuName", "apuCategory", "apuUnit"].forEach(id => {
       document.getElementById(id).addEventListener("input", () => {
-        if (id === "apuLeyes") {
-          state.leyes = Number(document.getElementById(id).value || 0);
-          saveState();
-          renderCatalogo();
-        }
-        if (id === "apuLossPct") {
-          state.lossPct = Number(document.getElementById(id).value || 0);
-          saveState();
-          renderCatalogo();
-        }
-        syncPuUfInput();
-        renderCalcKpis();
+        const apu = getActiveApu();
+        if (!apu) return;
+        apu.name = document.getElementById("apuName").value;
+        apu.category = document.getElementById("apuCategory").value;
+        apu.unit = document.getElementById("apuUnit").value;
+        saveState();
+        renderApuList();
       });
     });
 
-    document.getElementById("apuPuUf").addEventListener("input", () => {
-      const ufRate = Number(ufInfo?.valor);
-      const ufVal = Number(document.getElementById("apuPuUf").value || 0);
-      if (ufRate > 0 && ufVal >= 0) {
-        const targetPu = Math.round(ufVal * ufRate);
-        const lossFactor = 1 + (Number(document.getElementById("apuLossPct").value || 0) / 100);
-        const moTotal = Number(document.getElementById("apuMo").value || 0) * (1 + Number(document.getElementById("apuLeyes").value || 0) / 100);
-        const eq = Number(document.getElementById("apuEq").value || 0);
-        const newMatBase = Math.max(0, Math.round((targetPu - moTotal - eq) / lossFactor));
-        document.getElementById("apuMat").value = newMatBase;
-        renderCalcKpis();
-      }
-    });
-
-    document.getElementById("btnAddPresupuesto").addEventListener("click", () => {
-      const item = APU_CATALOGO.find((x) => x.code === selectedCode) || APU_CATALOGO[0];
-      const cant = Number(document.getElementById("apuCant").value || 1);
-      const { pu } = calcPU();
-      state.presupuesto.push({ code: item.code, name: item.name, unit: item.unit, cant, pu });
+    document.getElementById("formAddItem").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const apu = getActiveApu();
+      if (!apu) return;
+      apu.items.push({
+        type: document.getElementById("itemType").value,
+        desc: document.getElementById("itemDesc").value.trim(),
+        unit: document.getElementById("itemUnit").value.trim(),
+        qty: Number(document.getElementById("itemQty").value) || 0,
+        price: Number(document.getElementById("itemPrice").value) || 0
+      });
+      e.target.reset();
       saveState();
-      renderPresupuesto();
-      setGuide(`<strong>Paso 3 · Presupuesto:</strong> Se agregó <em>${item.name}</em>. Ya puedes editar, duplicar o imprimir.`);
+      renderAll();
     });
 
-    document.getElementById("btnPrint").addEventListener("click", () => {
-      updatePrintMeta();
-      renderPresupuesto();
-      window.print();
+    document.getElementById("btnNewApu").addEventListener("click", () => {
+      const id = "apu-" + Date.now();
+      state.apus.push({
+        id,
+        name: "Nueva partida sin título",
+        category: "General",
+        unit: "m²",
+        items: []
+      });
+      state.activeId = id;
+      saveState();
+      renderAll();
+      document.getElementById("apuName").focus();
+      document.getElementById("apuName").select();
     });
 
-    document.getElementById("btnExportCsv").addEventListener("click", () => {
-      const header = ["Codigo", "Partida", "Unidad", "Cantidad", "PU_Costo", "Subtotal"];
-      const lines = [header.join(";")].concat(
-        state.presupuesto.map((r) => [
-          r.code,
-          `"${String(r.name).replace(/"/g, '""')}"`,
-          r.unit || "un",
-          r.cant,
-          r.pu,
-          r.pu * r.cant
-        ].join(";"))
-      );
-      const blob = new Blob(["\uFEFF" + lines.join("\n")], { type: "text/csv;charset=utf-8;" });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `presupuesto-apu-${todayChileISO()}.csv`;
-      a.click();
-      URL.revokeObjectURL(url);
+    document.getElementById("btnDuplicateApu").addEventListener("click", () => {
+      const apu = getActiveApu();
+      if (!apu) return;
+      const copy = JSON.parse(JSON.stringify(apu));
+      copy.id = "apu-" + Date.now();
+      copy.name += " (Copia)";
+      state.apus.push(copy);
+      state.activeId = copy.id;
+      saveState();
+      renderAll();
+    });
+
+    document.getElementById("btnDeleteApu").addEventListener("click", () => {
+      if (state.apus.length <= 1) {
+        alert("Debe quedar al menos una partida en el catálogo.");
+        return;
+      }
+      if (!confirm("¿Eliminar la partida seleccionada?")) return;
+      state.apus = state.apus.filter(a => a.id !== state.activeId);
+      state.activeId = state.apus[0].id;
+      saveState();
+      renderAll();
+    });
+
+    document.getElementById("btnTheme").addEventListener("click", () => {
+      state.theme = state.theme === "dark" ? "light" : "dark";
+      document.documentElement.setAttribute("data-theme", state.theme);
+      document.getElementById("btnTheme").textContent = state.theme === "dark" ? "☀️ Tema claro" : "🌙 Tema oscuro";
+      saveState();
     });
 
     document.getElementById("btnExportJson").addEventListener("click", () => {
       const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
-      const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
-      a.href = url;
-      a.download = `apu-backup-${todayChileISO()}.json`;
+      a.href = URL.createObjectURL(blob);
+      a.download = "respaldo_apu_chile.json";
       a.click();
-      URL.revokeObjectURL(url);
     });
 
     document.getElementById("inputImportJson").addEventListener("change", (e) => {
-      const file = e.target.files?.[0];
+      const file = e.target.files[0];
       if (!file) return;
       const reader = new FileReader();
       reader.onload = () => {
         try {
-          const parsed = JSON.parse(String(reader.result || "{}"));
-          if (!Array.isArray(parsed.presupuesto)) throw new Error("Formato inválido");
-          state = {
-            obra: String(parsed.obra || "Obra importada"),
-            presupuesto: parsed.presupuesto,
-            leyes: Number.isFinite(Number(parsed.leyes)) ? Number(parsed.leyes) : 35,
-            lossPct: Number.isFinite(Number(parsed.lossPct)) ? Number(parsed.lossPct) : 5,
-            ggPct: Number.isFinite(Number(parsed.ggPct)) ? Number(parsed.ggPct) : 12,
-            utilPct: Number.isFinite(Number(parsed.utilPct)) ? Number(parsed.utilPct) : 10,
-            themePastel: Boolean(parsed.themePastel)
-          };
-          saveState();
-          document.body.classList.toggle("theme-pastel", state.themePastel);
-          document.getElementById("obraNombre").value = state.obra;
-          document.getElementById("apuLossPct").value = state.lossPct;
-          document.getElementById("ggPct").value = state.ggPct;
-          document.getElementById("utilPct").value = state.utilPct;
-          renderCatalogo();
-          renderPresupuesto();
-          selectPartida(selectedCode);
-          setGuide("<strong>Respaldo restaurado:</strong> Se importó el presupuesto JSON correctamente.");
+          const parsed = JSON.parse(reader.result);
+          if (parsed && Array.isArray(parsed.apus) && parsed.apus.length) {
+            state = { ...state, ...parsed };
+            saveState();
+            loadState();
+            renderAll();
+            alert("Catálogo importado correctamente.");
+          } else {
+            alert("El archivo JSON no tiene un formato válido.");
+          }
         } catch {
-          alert("No se pudo importar el JSON: verifica que tenga la estructura de respaldo APU.");
+          alert("Error al leer el archivo JSON.");
         }
       };
       reader.readAsText(file);
-      e.target.value = "";
     });
 
-    document.getElementById("btnClearPresupuesto").addEventListener("click", () => {
-      if (!confirm("¿Vaciar todas las partidas del presupuesto vinculado?")) return;
-      state.presupuesto = [];
-      saveState();
-      renderPresupuesto();
+    // Tour guiado con globos flotantes que siguen las secciones
+    const TOUR_STEPS = [
+      {
+        target: "#sec-catalogo",
+        title: "1. Catálogo de Partidas",
+        text: "Aquí ves todas tus partidas ordenadas alfabéticamente. Puedes buscar en tiempo real o crear nuevas partidas."
+      },
+      {
+        target: "#sec-parametros",
+        title: "2. Parámetros Globales",
+        text: "Define Leyes Sociales, Gastos Generales, Utilidad e IVA. Cualquier cambio recalcula al instante todo el catálogo."
+      },
+      {
+        target: "#sec-detalle",
+        title: "3. Datos de la Partida",
+        text: "Edita el nombre, capítulo y unidad de medida de la partida activa. También puedes duplicarla o eliminarla."
+      },
+      {
+        target: "#sec-recursos",
+        title: "4. Recursos e Insumos",
+        text: "Agrega Materiales, Mano de Obra, Maquinaria o Subcontratos con su rendimiento y precio unitario en CLP."
+      },
+      {
+        target: "#sec-resumen",
+        title: "5. Resumen de Precios",
+        text: "Revisa el Costo Directo, Gastos Generales, Utilidad, Precio Unitario Neto y Total con IVA listo para presupuestar."
+      }
+    ];
+
+    let tourIdx = 0;
+
+    function positionBalloon(targetEl) {
+      const balloon = document.getElementById("tourBalloon");
+      const rect = targetEl.getBoundingClientRect();
+      const bRect = balloon.getBoundingClientRect();
+      let top = rect.bottom + 12;
+      let left = rect.left;
+
+      if (top + bRect.height > window.innerHeight - 16) {
+        top = Math.max(16, rect.top - bRect.height - 12);
+      }
+      if (left + bRect.width > window.innerWidth - 16) {
+        left = Math.max(16, window.innerWidth - bRect.width - 16);
+      }
+      if (left < 16) left = 16;
+
+      balloon.style.top = top + "px";
+      balloon.style.left = left + "px";
+    }
+
+    function showTourStep(idx) {
+      document.querySelectorAll(".tour-highlight").forEach(el => el.classList.remove("tour-highlight"));
+      const step = TOUR_STEPS[idx];
+      const target = document.querySelector(step.target);
+      if (!target) return;
+
+      target.classList.remove("collapsed");
+      target.scrollIntoView({ behavior: "smooth", block: "center" });
+      target.classList.add("tour-highlight");
+
+      document.getElementById("tourTitle").textContent = step.title;
+      document.getElementById("tourText").textContent = step.text;
+      document.getElementById("tourBadge").textContent = `Paso ${idx + 1} de ${TOUR_STEPS.length}`;
+      document.getElementById("tourPrev").disabled = idx === 0;
+      document.getElementById("tourNext").textContent = idx === TOUR_STEPS.length - 1 ? "Finalizar" : "Siguiente";
+
+      document.getElementById("tourBackdrop").classList.add("active");
+      document.getElementById("tourBalloon").classList.add("active");
+
+      setTimeout(() => positionBalloon(target), 260);
+    }
+
+    function endTour() {
+      document.querySelectorAll(".tour-highlight").forEach(el => el.classList.remove("tour-highlight"));
+      document.getElementById("tourBackdrop").classList.remove("active");
+      document.getElementById("tourBalloon").classList.remove("active");
+    }
+
+    document.getElementById("btnStartTour").addEventListener("click", () => {
+      tourIdx = 0;
+      showTourStep(tourIdx);
     });
-
-    document.getElementById("apuSearch").addEventListener("input", renderCatalogo);
-    document.getElementById("chapterFilter").addEventListener("change", renderCatalogo);
-
-    document.getElementById("btnToggleAll").addEventListener("click", () => {
-      const mods = [...document.querySelectorAll(".module[data-module-id]")];
-      const allCollapsed = mods.every((m) => m.dataset.collapsed === "true");
-      mods.forEach((m) => setModuleCollapsed(m, !allCollapsed, true));
-      syncToggleAllLabel();
+    document.getElementById("tourPrev").addEventListener("click", () => {
+      if (tourIdx > 0) showTourStep(--tourIdx);
     });
-
-    document.getElementById("btnTheme").addEventListener("click", (e) => {
-      state.themePastel = !state.themePastel;
-      document.body.classList.toggle("theme-pastel", state.themePastel);
-      e.currentTarget.setAttribute("aria-pressed", String(state.themePastel));
-      saveState();
+    document.getElementById("tourNext").addEventListener("click", () => {
+      if (tourIdx < TOUR_STEPS.length - 1) showTourStep(++tourIdx);
+      else endTour();
     });
+    document.getElementById("tourEnd").addEventListener("click", endTour);
+    document.getElementById("tourBackdrop").addEventListener("click", endTour);
 
-    document.querySelectorAll("[data-nav]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const sec = btn.dataset.nav;
-        document.querySelectorAll("[data-nav]").forEach((b) => b.classList.toggle("is-active", b === btn));
-        document.querySelectorAll(".module[data-section]").forEach((mod) => {
-          mod.classList.toggle("view-hidden", sec !== "all" && mod.dataset.section !== sec);
-        });
-        if (sec === "catalogo") setGuide("<strong>Paso 1 · Catálogo:</strong> Filtra por capítulo o código y haz clic en <em>Cargar</em>.");
-        else if (sec === "calculo") setGuide("<strong>Paso 2 · Cálculo APU:</strong> Ajusta cuadrilla, pérdida, UF y cantidad.");
-        else if (sec === "presupuesto") setGuide("<strong>Paso 3 · Presupuesto:</strong> Configura GG/Utilidad, edita filas o imprime.");
-        else setGuide("<strong>Flujo completo:</strong> Catálogo, calculadora APU y presupuesto sincronizados.");
-      });
-    });
-
-    document.body.classList.toggle("theme-pastel", Boolean(state.themePastel));
-    document.getElementById("btnTheme").setAttribute("aria-pressed", String(Boolean(state.themePastel)));
-    initModules();
-    selectPartida(selectedCode);
-    renderCatalogo();
-    renderPresupuesto();
-    actualizarUF();
+    loadState();
+    renderAll();
   </script>
 </body>
 </html>
