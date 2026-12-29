@@ -1658,6 +1658,10 @@ label:focus-within,button:focus-visible,input:focus-visible,select:focus-visible
   volver.id = "mVolver"; volver.textContent = "Vista simple"; volver.hidden = true;
   volver.onclick = () => { M.hidden = false; volver.hidden = true; inicio(); };
   document.querySelector(".header-actions").prepend(volver);
+  const volverPres = document.createElement("button");
+  volverPres.id = "mVolverPres"; volverPres.textContent = "Vista simple";
+  volverPres.onclick = () => volver.onclick();
+  $m("pCsv").after(volverPres);
   inicio();
 })();
 </script>
