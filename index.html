@@ -74,7 +74,8 @@ td.num, th.num { text-align:right; font-variant-numeric:tabular-nums; }
     <div class="header-actions">
       <button id="btnStartTour" class="btn-primary">💡 Guía paso a paso</button>
       <button id="btnTheme">🌙 Tema oscuro</button>
-      <button onclick="window.print()">🖨️ Imprimir / PDF</button>
+      <button id="btnImprimir">🖨️ Imprimir / PDF</button>
+      <button id="btnImprimirApu">📄 Imprimir solo este APU</button>
       <button id="btnExportJson">⬇️ Exportar JSON</button>
       <label class="btn" style="margin:0">⬆️ Importar JSON<input id="inputImportJson" type="file" accept=".json" class="oculto" /></label>
     </div>
@@ -928,7 +929,7 @@ body.simple #sec-parametros,body.simple #sec-detalle,body.simple #sec-recursos,b
   <input id="pCant" type="number" min="0" step="any"><button id="pAdd" type="button" class="btn-primary btn-sm">Agregar al presupuesto</button>
   <div id="pEj" hidden><p class="aviso">Estas filas son un ejemplo, no son de tu obra. Bórralo antes de armar tu presupuesto.</p><button id="pBorrarEj" type="button" class="btn-danger btn-sm">Borrar ejemplo</button></div>
   <div class="table-wrap" id="pLista"></div><div id="pApus"></div>
-  <button id="pPrint" type="button" class="btn-primary btn-sm">Imprimir / PDF presupuesto con sus APU</button><button id="pCsv" type="button" class="btn-sm">Descargar para Excel (CSV)</button></div>`;
+  <button id="pPrint" type="button" class="btn-primary btn-sm">Imprimir / PDF presupuesto con sus APU</button><button id="pXlsx" type="button" class="btn-primary btn-sm">📊 Excel con una hoja por partida</button><button id="pCsv" type="button" class="btn-sm">Descargar solo resumen (CSV)</button></div>`;
   aviso.closest(".card").after(pres);
 
   const filas = () => (state.presupuesto || []).map((f, i) => {
@@ -952,7 +953,9 @@ body.simple #sec-parametros,body.simple #sec-detalle,body.simple #sec-recursos,b
   }
   function pinta() {
     const F = filas(), neto = F.reduce((s, f) => s + f.sub, 0), est = F.filter(f => esEstimada(f.a)).reduce((s, f) => s + f.sub, 0);
-    g("pCsv").disabled = g("pPrint").disabled = !F.length;
+    g("pCsv").disabled = g("pPrint").disabled = g("pXlsx").disabled = !F.length;
+    g("btnImprimir").textContent = F.length ? "🖨️ Imprimir / PDF presupuesto" : "🖨️ Imprimir / PDF";
+    g("btnImprimirApu").style.display = F.length ? "" : "none";
     apilados(F);
     g("pEj").hidden = !F.some(f => f.ej);
     g("pLista").innerHTML = !F.length ? "<p>Aún no hay partidas. Elige una, escribe la cantidad y agrégala.</p>" :
@@ -980,7 +983,10 @@ body.simple #sec-parametros,body.simple #sec-detalle,body.simple #sec-recursos,b
   g("pSel").onchange = () => opciones();
   g("pLista").onchange = e => { const i = e.target.dataset.c, v = Number(e.target.value); if (i === undefined) return; if (v > 0) { state.presupuesto[i].cant = v; saveState(); } pinta(); };
   g("pApus").onclick = e => { const id = e.target.dataset.ir; if (!id) return; state.activeId = id; saveState(); renderAll(); g("sec-cargada").scrollIntoView({ behavior: "smooth" }); };
-  g("pPrint").onclick = () => { window.imprimirPresupuesto = true; window.print(); };
+  const imprimir = conPresupuesto => { window.imprimirPresupuesto = conPresupuesto; window.print(); };
+  g("pPrint").onclick = () => imprimir(true);
+  g("btnImprimir").onclick = () => imprimir(filas().length > 0);
+  g("btnImprimirApu").onclick = () => imprimir(false);
   g("pCsv").onclick = () => {
     const c = v => '"' + String(v ?? "").replace(/^[=+\-@]/, "'$&").replace(/"/g, '""') + '"';
     const num = n => String(n).replace(".", ",");
@@ -1140,6 +1146,7 @@ label:focus-within,button:focus-visible,input:focus-visible,select:focus-visible
   }
   // estilos: 1 texto, 2 título de sección, 3 pesos, 4 cantidad, 5 pesos destacado, 6 título, 7 porcentaje
   function hoja(a) {
+    calcTotals(a);
     const p = state.params, filas = [];
     const add = (...c) => { filas.push(c); return filas.length; };
     const T = (v, s = 1) => ({ v, s }), N = (v, s = 3, f) => ({ v, s, f });
@@ -1181,12 +1188,60 @@ label:focus-within,button:focus-visible,input:focus-visible,select:focus-visible
     const neto = fila("Precio unitario neto", t.neto, `E${cd}+E${gg}+E${ut}`, undefined, 5);
     const iva = filas.length + 1; fila("IVA", t.total - t.neto, `E${neto}*C${iva}`, p.iva);
     fila("Precio unitario con IVA", t.total, `E${neto}+E${iva}`, undefined, 5);
-    return filas.map((c, i) => `<row r="${i + 1}"${i === 0 && info.logo ? ' ht="58" customHeight="1"' : ""}>` + c.map((k, j) => {
-      const ref = `r="${"ABCDE"[j]}${i + 1}" s="${k.s}"`;
+    return { xml: xmlFilas(filas), neto };
+  }
+  function xmlFilas(filas) {
+    const conLogo = !!(window.datosInforme || {}).logo;
+    return filas.map((c, i) => `<row r="${i + 1}"${i === 0 && conLogo ? ' ht="58" customHeight="1"' : ""}>` + c.map((k, j) => {
+      const ref = `r="${"ABCDEF"[j]}${i + 1}" s="${k.s}"`;
       return typeof k.v === "number" ? `<c ${ref}>${k.f ? `<f>${k.f}</f>` : ""}<v>${k.v}</v></c>` : `<c ${ref} t="inlineStr"><is><t>${x(k.v)}</t></is></c>`;
     }).join("") + "</row>").join("");
   }
-  function libro(a) {
+  // Primera hoja: resumen del presupuesto, enlazado al precio de cada hoja APU
+  function resumen(F, hojas) {
+    const info = window.datosInforme || {}, p = state.params, filas = [], enlaces = [];
+    const add = (...c) => { filas.push(c); return filas.length; };
+    const T = (v, s = 1) => ({ v, s }), N = (v, s = 3, f) => ({ v, s, f });
+    if (info.logo) add();
+    [["obra", "Nombre de la obra"], ["ubicacion", "Ubicación"], ["mandante", "Mandante / cliente"], ["autor", "Elaborado por"]].forEach(([k, n]) => { if (info[k]) add(T(n + ": " + info[k])); });
+    add(T("Fecha: " + (info.fecha ? info.fecha.split("-").reverse().join("-") : new Date().toLocaleDateString("es-CL"))));
+    add(T("Presupuesto de la obra", 6));
+    add();
+    add(...["Código", "Partida", "Un.", "Cantidad", "P.U. neto", "Subtotal neto"].map(v => T(v, 2)));
+    const ini = filas.length + 1;
+    let neto = 0, estimado = 0;
+    F.forEach(f => {
+      const h = hojas.get(f.a), r = filas.length + 1, pu = Math.round(calcTotals(f.a).neto), sub = pu * f.cant;
+      neto += sub; if (esEstimada(f.a)) estimado += sub;
+      add(T(f.a.code || "Propia"), T(f.a.name + (f.ej ? " (ejemplo)" : "") + (esEstimada(f.a) ? " (estimado sin cotizar)" : "")), T(f.a.unit),
+        N(f.cant, 8), N(pu, 3, `ROUND('${h.nombre}'!E${h.neto},0)`), N(sub, 3, `D${r}*E${r}`));
+      enlaces.push(`<hyperlink ref="B${r}" location="'${x(h.nombre)}'!A1"/>`);
+    });
+    const fin = filas.length;
+    const total = (txt, v, f, pct) => add(T(txt, 2), T("", 2), T("", 2), T("", 2), pct === undefined ? T("", 2) : N(pct / 100, 7), N(v, 5, f));
+    const n = total("Neto", neto, `SUM(F${ini}:F${fin})`);
+    const iva = total("IVA", neto * p.iva / 100, `F${n}*E${n + 1}`, p.iva);
+    total("Total", neto * (1 + p.iva / 100), `F${n}+F${iva}`);
+    if (estimado) add(T(""), T(Math.round(estimado / neto * 100) + "% del neto viene de partidas sin cotizar. No lo use como oferta."));
+    return { nombre: "Presupuesto", xml: xmlFilas(filas), anchos: [12, 62, 8, 12, 14, 16], enlaces: enlaces.join("") };
+  }
+  const ANCHOS_APU = [62, 8, 12, 14, 14];
+  const libroAPU = a => libro([{ nombre: "APU", xml: hoja(a).xml, anchos: ANCHOS_APU }]);
+  // Una hoja por partida distinta, nombrada con su código
+  function libroPresupuesto(F) {
+    const usados = new Set(["presupuesto"]), hojas = new Map();
+    F.forEach(f => {
+      if (hojas.has(f.a)) return;
+      const base = String(f.a.code || "Propia").replace(/[\[\]:*?\/\\'\u0000-\u001f]/g, " ").slice(0, 25);
+      let nombre = base;
+      for (let n = 2; usados.has(nombre.toLowerCase()); n++) nombre = base + " (" + n + ")";
+      usados.add(nombre.toLowerCase());
+      const h = hoja(f.a);
+      hojas.set(f.a, { nombre, xml: h.xml, neto: h.neto, anchos: ANCHOS_APU });
+    });
+    return libro([resumen(F, hojas), ...hojas.values()]);
+  }
+  function libro(hojas) {
     const ns = 'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"', rel = "http://schemas.openxmlformats.org/officeDocument/2006/relationships", ct = "application/vnd.openxmlformats-officedocument.spreadsheetml.";
     const xf = (font, fill, border, num = 0) => `<xf numFmtId="${num}" fontId="${font}" fillId="${fill}" borderId="${border}" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1"><alignment vertical="top"${num ? "" : ' wrapText="' + (font === 2 ? 0 : 1) + '"'}/></xf>`;
     const lado = n => `<${n} style="thin"/>`;
@@ -1196,25 +1251,33 @@ label:focus-within,button:focus-visible,input:focus-visible,select:focus-visible
       const w = v.getUint32(16), h = v.getUint32(20), f = Math.min(1, 180 / w, 70 / h);
       const cx = Math.round(w * f * 9525), cy = Math.round(h * f * 9525), pk = "http://schemas.openxmlformats.org/package/2006/relationships";
       const enlace = (tipo, destino) => `<Relationships xmlns="${pk}"><Relationship Id="rId1" Type="${rel}/${tipo}" Target="${destino}"/></Relationships>`;
-      dib.push(["xl/media/logo.png", png], ["xl/worksheets/_rels/sheet1.xml.rels", enlace("drawing", "../drawings/drawing1.xml")], ["xl/drawings/_rels/drawing1.xml.rels", enlace("image", "../media/logo.png")],
-        ["xl/drawings/drawing1.xml", `<xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="${rel}"><xdr:oneCellAnchor><xdr:from><xdr:col>0</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>0</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:from><xdr:ext cx="${cx}" cy="${cy}"/><xdr:pic><xdr:nvPicPr><xdr:cNvPr id="1" name="Logo"/><xdr:cNvPicPr/></xdr:nvPicPr><xdr:blipFill><a:blip r:embed="rId1"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill><xdr:spPr><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></xdr:spPr></xdr:pic><xdr:clientData/></xdr:oneCellAnchor></xdr:wsDr>`]);
+      dib.push(["xl/media/logo.png", png]);
+      hojas.forEach((h, n) => dib.push(
+        [`xl/worksheets/_rels/sheet${n + 1}.xml.rels`, enlace("drawing", `../drawings/drawing${n + 1}.xml`)],
+        [`xl/drawings/_rels/drawing${n + 1}.xml.rels`, enlace("image", "../media/logo.png")],
+        [`xl/drawings/drawing${n + 1}.xml`, `<xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="${rel}"><xdr:oneCellAnchor><xdr:from><xdr:col>0</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>0</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:from><xdr:ext cx="${cx}" cy="${cy}"/><xdr:pic><xdr:nvPicPr><xdr:cNvPr id="1" name="Logo"/><xdr:cNvPicPr/></xdr:nvPicPr><xdr:blipFill><a:blip r:embed="rId1"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill><xdr:spPr><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></xdr:spPr></xdr:pic><xdr:clientData/></xdr:oneCellAnchor></xdr:wsDr>`]));
     }
     return zip([
       ...dib,
-      ["[Content_Types].xml", `<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>${logo ? '<Default Extension="png" ContentType="image/png"/><Override PartName="/xl/drawings/drawing1.xml" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/>' : ""}<Override PartName="/xl/workbook.xml" ContentType="${ct}sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="${ct}worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="${ct}styles+xml"/></Types>`],
+      ["[Content_Types].xml", `<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>${logo ? '<Default Extension="png" ContentType="image/png"/>' : ""}<Override PartName="/xl/workbook.xml" ContentType="${ct}sheet.main+xml"/>${hojas.map((h, n) => `<Override PartName="/xl/worksheets/sheet${n + 1}.xml" ContentType="${ct}worksheet+xml"/>` + (logo ? `<Override PartName="/xl/drawings/drawing${n + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/>` : "")).join("")}<Override PartName="/xl/styles.xml" ContentType="${ct}styles+xml"/></Types>`],
       ["_rels/.rels", `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${rel}/officeDocument" Target="xl/workbook.xml"/></Relationships>`],
-      ["xl/workbook.xml", `<workbook ${ns} xmlns:r="${rel}"><sheets><sheet name="APU" sheetId="1" r:id="rId1"/></sheets><calcPr fullCalcOnLoad="1"/></workbook>`],
-      ["xl/_rels/workbook.xml.rels", `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${rel}/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="${rel}/styles" Target="styles.xml"/></Relationships>`],
-      ["xl/styles.xml", `<styleSheet ${ns}><numFmts count="2"><numFmt numFmtId="164" formatCode="&quot;$&quot;#,##0"/><numFmt numFmtId="165" formatCode="#,##0.0000"/></numFmts><fonts count="3"><font><sz val="10"/><name val="Calibri"/></font><font><b/><sz val="10"/><name val="Calibri"/></font><font><b/><sz val="14"/><name val="Calibri"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFD9E1F2"/></patternFill></fill></fills><borders count="2"><border/><border>${["left", "right", "top", "bottom"].map(lado).join("")}</border></borders><cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="8">${xf(0, 0, 0)}${xf(0, 0, 1)}${xf(1, 2, 1)}${xf(0, 0, 1, 164)}${xf(0, 0, 1, 165)}${xf(1, 2, 1, 164)}${xf(2, 0, 0)}${xf(0, 0, 1, 10)}</cellXfs></styleSheet>`],
-      ["xl/worksheets/sheet1.xml", `<worksheet ${ns} xmlns:r="${rel}"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><cols>${[62, 8, 12, 14, 14].map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join("")}</cols><sheetData>${hoja(a)}</sheetData><pageMargins left="0.5" right="0.5" top="0.6" bottom="0.6" header="0.3" footer="0.3"/><pageSetup paperSize="9" fitToHeight="0"/>${logo ? '<drawing r:id="rId1"/>' : ""}</worksheet>`]
+      ["xl/workbook.xml", `<workbook ${ns} xmlns:r="${rel}"><sheets>${hojas.map((h, n) => `<sheet name="${x(h.nombre)}" sheetId="${n + 1}" r:id="rId${n + 1}"/>`).join("")}</sheets><calcPr fullCalcOnLoad="1"/></workbook>`],
+      ["xl/_rels/workbook.xml.rels", `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${hojas.map((h, n) => `<Relationship Id="rId${n + 1}" Type="${rel}/worksheet" Target="worksheets/sheet${n + 1}.xml"/>`).join("")}<Relationship Id="rId${hojas.length + 1}" Type="${rel}/styles" Target="styles.xml"/></Relationships>`],
+      ["xl/styles.xml", `<styleSheet ${ns}><numFmts count="2"><numFmt numFmtId="164" formatCode="&quot;$&quot;#,##0"/><numFmt numFmtId="165" formatCode="#,##0.0000"/></numFmts><fonts count="3"><font><sz val="10"/><name val="Calibri"/></font><font><b/><sz val="10"/><name val="Calibri"/></font><font><b/><sz val="14"/><name val="Calibri"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFD9E1F2"/></patternFill></fill></fills><borders count="2"><border/><border>${["left", "right", "top", "bottom"].map(lado).join("")}</border></borders><cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="9">${xf(0, 0, 0)}${xf(0, 0, 1)}${xf(1, 2, 1)}${xf(0, 0, 1, 164)}${xf(0, 0, 1, 165)}${xf(1, 2, 1, 164)}${xf(2, 0, 0)}${xf(0, 0, 1, 10)}${xf(0, 0, 1, 4)}</cellXfs></styleSheet>`],
+      ...hojas.map((h, n) => [`xl/worksheets/sheet${n + 1}.xml`, `<worksheet ${ns} xmlns:r="${rel}"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><cols>${h.anchos.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join("")}</cols><sheetData>${h.xml}</sheetData>${h.enlaces ? `<hyperlinks>${h.enlaces}</hyperlinks>` : ""}<pageMargins left="0.5" right="0.5" top="0.6" bottom="0.6" header="0.3" footer="0.3"/><pageSetup paperSize="9" fitToHeight="0"/>${logo ? '<drawing r:id="rId1"/>' : ""}</worksheet>`])
     ]);
   }
   const b = document.createElement("button"); b.type = "button"; b.textContent = "📊 Descargar APU en Excel";
-  document.querySelector('[onclick="window.print()"]').after(b);
-  b.onclick = () => {
-    const a = getActiveApu(), l = document.createElement("a");
-    l.href = URL.createObjectURL(new Blob(libro(a), { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));
-    l.download = "APU_" + (a.code || "propia") + ".xlsx"; l.click();
+  document.getElementById("btnImprimirApu").after(b);
+  const bajar = (partes, nombre) => {
+    const l = document.createElement("a");
+    l.href = URL.createObjectURL(new Blob(partes, { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));
+    l.download = nombre; l.click();
+  };
+  b.onclick = () => { const a = getActiveApu(); bajar(libroAPU(a), "APU_" + (a.code || "propia") + ".xlsx"); };
+  document.getElementById("pXlsx").onclick = () => {
+    const F = (state.presupuesto || []).map(f => ({ a: state.apus.find(y => y.id === f.id), cant: f.cant, ej: f.ej })).filter(f => f.a);
+    if (F.length) bajar(libroPresupuesto(F), "presupuesto_con_APU.xlsx");
   };
 })();
 </script>
@@ -1325,7 +1388,7 @@ label:focus-within,button:focus-visible,input:focus-visible,select:focus-visible
     "sec-recursos": ["Descripción, unidad, cantidad y precio de cada recurso.", "El costo de hacer una unidad del trabajo.", "Ingresa cantidades por 1 unidad de la partida, no por toda la obra."],
     "sec-resumen": ["Recursos y parámetros ya revisados.", "Costo directo, precio unitario neto y total con IVA.", "Si la partida dice que es una estimación, cotiza antes de usar el precio."],
     "sec-inversa": ["Un presupuesto real de esta partida y la cantidad que cubre.", "El precio unitario ajustado a esos montos.", "Indica bien si los montos incluyen IVA, leyes sociales, gastos generales y utilidad."],
-    "pres": ["Elegir cada partida y escribir su cantidad.", "Neto, IVA, total, los APU de cada partida, PDF y un archivo para Excel.", "Borra el ejemplo antes de armar tu presupuesto."]
+    "pres": ["Elegir cada partida y escribir su cantidad.", "Neto, IVA, total, los APU de cada partida, PDF y un Excel con una hoja por partida.", "Borra el ejemplo antes de armar tu presupuesto."]
   };
   Object.entries(NOTAS).forEach(([id, [pide, da, consejo]]) => {
     const cuerpo = document.querySelector("#" + id + " .card-body"); if (!cuerpo) return;
