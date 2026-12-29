@@ -1517,7 +1517,7 @@ label:focus-within,button:focus-visible,input:focus-visible,select:focus-visible
 </script>
 <style>
 #mini{position:fixed;inset:0;z-index:500;overflow:auto;background:var(--bg);color:var(--text);padding:20px}
-#mini .caja{max-width:860px;margin:0 auto}
+#mini .caja{max-width:920px;margin:0 auto}
 #mini.inicio .caja{max-width:640px;padding-top:24vh}
 #mini h1{font-size:1.5rem;text-align:center;margin-bottom:22px}
 #mini.editando h1{display:none}
@@ -1527,12 +1527,12 @@ label:focus-within,button:focus-visible,input:focus-visible,select:focus-visible
 #mLista button{display:flex;justify-content:space-between;gap:12px;width:100%;text-align:left;border:0;border-bottom:1px solid var(--border);border-radius:0;background:var(--surface)}
 #mLista button.sel,#mLista button:hover{background:var(--accent-soft)}
 #mini .barra{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:center;margin:16px 0}
-#mini .fila{display:grid;grid-template-columns:1fr 70px 90px 110px 100px 40px;gap:6px;margin-bottom:6px;align-items:center}
+#mini .nom{display:grid;grid-template-columns:1fr 90px;gap:6px;margin-bottom:8px}
+#mini .apu{min-width:760px}#mini .apu td{padding:6px 4px}#mini .apu td:first-child{width:30%}#mini .apu select{min-width:140px}#mini .apu input{min-width:64px}
 #mini .num{text-align:right}
 #mini table{width:100%;border-collapse:collapse;background:var(--surface)}
 #mini td,#mini th{padding:8px;border-bottom:1px solid var(--border);text-align:left}
 #mini .total{text-align:right;font-size:1.25rem;font-weight:700}
-@media(max-width:640px){#mini .fila{grid-template-columns:1fr 1fr 1fr}#mini .fila>:first-child{grid-column:1/-1}}
 @media print{#mini{display:none!important}}
 </style>
 <div id="mini" class="inicio" role="main"><div class="caja"><h1>Asistente Web de APU y Presupuesto de Construcción</h1><div id="mVista"></div></div></div>
@@ -1575,13 +1575,16 @@ label:focus-within,button:focus-visible,input:focus-visible,select:focus-visible
 
   function editor() {
     vista("editando", `<div class="barra"><button id="mAtras">Volver al buscador</button></div>
-      <div class="fila" style="grid-template-columns:1fr 90px"><input data-a="name" value="${esc(d.name)}" aria-label="Nombre de la partida"><input data-a="unit" value="${esc(d.unit)}" aria-label="Unidad"></div>
-      ${d.items.map((it, i) => { const fijo = esDesgaste(it) ? "disabled" : ""; return `<div class="fila" data-i="${i}">
-        <input data-k="desc" value="${esc(it.desc)}" aria-label="Descripción" ${fijo}><input data-k="unit" value="${esc(it.unit)}" aria-label="Unidad del recurso">
-        <input data-k="qty" type="number" step="any" min="0" value="${Number(it.qty)}" aria-label="Cantidad" ${fijo}><input data-k="price" type="number" step="any" min="0" value="${Math.round(it.price * 100) / 100}" aria-label="Precio unitario" ${fijo}>
-        <select data-k="type" aria-label="Tipo">${TIPOS.map(t => `<option${t === it.type ? " selected" : ""}>${t}</option>`).join("")}</select><button data-x="${i}" aria-label="Quitar recurso">✕</button></div>`; }).join("")}
+      <h2>Análisis de precio unitario</h2>
+      <div class="nom"><input data-a="name" value="${esc(d.name)}" aria-label="Nombre de la partida"><input data-a="unit" value="${esc(d.unit)}" aria-label="Unidad"></div>
+      <div style="overflow-x:auto"><table class="apu"><tr><th>Recurso</th><th>Unidad</th><th>Cantidad</th><th>P. unitario</th><th>Tipo</th><th class="num">Subtotal</th><th></th></tr>
+      ${d.items.map((it, i) => { const fijo = esDesgaste(it) ? "disabled" : ""; return `<tr data-i="${i}">
+        <td><input data-k="desc" value="${esc(it.desc)}" aria-label="Descripción" ${fijo}></td><td><input data-k="unit" value="${esc(it.unit)}" aria-label="Unidad del recurso"></td>
+        <td><input data-k="qty" type="number" step="any" min="0" value="${Number(it.qty)}" aria-label="Cantidad" ${fijo}></td><td><input data-k="price" type="number" step="any" min="0" value="${Math.round(it.price * 100) / 100}" aria-label="Precio unitario" ${fijo}></td>
+        <td><select data-k="type" aria-label="Tipo">${TIPOS.map(t => `<option${t === it.type ? " selected" : ""}>${t}</option>`).join("")}</select></td><td class="num sub"></td><td><button data-x="${i}" aria-label="Quitar recurso">✕</button></td></tr>`; }).join("")}
+      </table></div>
       <button id="mMas">Agregar recurso</button>
-      <p class="total" id="mTotal"></p><p class="uf-total total" id="mUF"></p>
+      <p>Los subtotales son costo directo; el neto suma leyes sociales, gastos generales y utilidad.</p><p class="total" id="mTotal"></p><p class="uf-total total" id="mUF"></p>
       <div class="barra"><label for="mCant">Cantidad para el presupuesto</label><input id="mCant" type="number" min="0" step="any" style="width:110px"></div>
       <div class="barra"><button id="mGuardar" class="btn-success">Guardar como partida nueva</button><button id="mIncluir" class="btn-primary"></button></div><p id="mAviso" role="status" class="barra"></p>`);
     $m("mAtras").onclick = () => { if (!cambio() || confirm("Hay cambios sin guardar. ¿Descartarlos?")) inicio(); };
@@ -1601,10 +1604,11 @@ label:focus-within,button:focus-visible,input:focus-visible,select:focus-visible
 
   function refrescar() {
     const t = calcTotals(d), c = cambio();
-    $m("mTotal").textContent = `${clp(t.neto)} neto, ${clp(t.total)} con IVA, por ${d.unit}`;
+    $m("mTotal").innerHTML = `Neto ${clp(t.neto)}<br>IVA ${clp(t.total - t.neto)}<br>Total ${clp(t.total)} por ${esc(d.unit)}`;
     $m("mUF").dataset.pesos = t.total; window.pintarUF?.();
     $m("mGuardar").disabled = !c;
     $m("mIncluir").textContent = c ? "Guardar como nueva e incluir" : "Incluir al presupuesto";
+    d.items.forEach((it, i) => { V.querySelector(`[data-i="${i}"] .sub`).textContent = clp(it.qty * it.price); });
     d.items.forEach((it, i) => { if (esDesgaste(it)) V.querySelector(`[data-i="${i}"] [data-k="price"]`).value = Math.round(it.price * 100) / 100; });
   }
 
