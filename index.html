@@ -1542,7 +1542,7 @@ label:focus-within,button:focus-visible,input:focus-visible,select:focus-visible
   const TIPOS = ["Material", "Mano de Obra", "Maquinaria", "Subcontrato"];
   const norm = s => String(s).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
   const reales = () => (state.presupuesto || []).filter(f => !f.ej && state.apus.some(a => a.id === f.id));
-  let d, original, sel = 0, origen = null, cantidad = "";
+  let d, original, sel = 0, origen = null, cantidad = "", desdeFormato = false;
   const vista = (clase, html) => { M.className = clase; V.innerHTML = html; M.scrollTop = 0; document.body.style.overflow = "hidden"; };
   const $m = id => document.getElementById(id);
   const cambio = () => JSON.stringify(d) !== original;
@@ -1634,7 +1634,7 @@ label:focus-within,button:focus-visible,input:focus-visible,select:focus-visible
     vista("editando", `<div class="barra"><button id="mSeguir">Volver al buscador</button></div><h2>Presupuesto</h2>` + (F.length ?
       `<div style="overflow-x:auto"><table><tr><th>Partida</th><th>Cantidad</th><th class="num">P. unitario</th><th class="num">Subtotal</th><th></th></tr>${F.map((f, i) => `<tr><td>${esc(f.a.name)}${esEstimada(f.a) ? " (estimado sin cotizar)" : ""}</td><td>${f.cant.toLocaleString("es-CL")} ${esc(f.a.unit)}</td><td class="num">${clp(f.pu)}</td><td class="num">${clp(f.pu * f.cant)}</td><td style="white-space:nowrap"><button data-e="${i}">✏️ Editar APU</button> <button data-q="${i}" aria-label="Quitar">✕</button></td></tr>`).join("")}</table></div>
        <p class="total">Neto ${clp(neto)}<br>IVA ${clp(total - neto)}<br>Total ${clp(total)}</p><p class="uf-total total" data-pesos="${total}"></p>
-       <div class="barra"><button id="mEditar">✏️ Editar presupuesto</button><button id="mPdf" class="btn-primary">🖨️ Imprimir / PDF presupuesto</button><button id="mXlsx">📊 Descargar Excel presupuesto</button></div>`
+       <div class="barra"><button id="mEditar">✏️ Editar presupuesto</button><button id="mFormato">🎨 Dar formato al presupuesto</button><button id="mPdf" class="btn-primary">🖨️ Imprimir / PDF presupuesto</button><button id="mXlsx">📊 Descargar Excel presupuesto</button></div>`
       : "<p>El presupuesto está vacío. Busca una partida e inclúyela.</p>"));
     window.pintarUF?.();
     $m("mSeguir").onclick = inicio;
@@ -1644,6 +1644,12 @@ label:focus-within,button:focus-visible,input:focus-visible,select:focus-visible
       const card = $m("pLista").closest(".card");
       card?.classList.remove("collapsed");
       (card || $m("pLista")).scrollIntoView({ block: "start" });
+    };
+    $m("mFormato").onclick = () => {
+      completa(); desdeFormato = true;
+      const card = $m("sec-informe");
+      card.classList.remove("collapsed");
+      card.scrollIntoView({ block: "start" });
     };
     $m("mPdf").onclick = () => { window.imprimirPresupuesto = true; window.print(); };
     $m("mXlsx").onclick = () => $m("pXlsx").click();
@@ -1664,8 +1670,10 @@ label:focus-within,button:focus-visible,input:focus-visible,select:focus-visible
 
   const volver = document.createElement("button");
   volver.id = "mVolver"; volver.textContent = "Vista simple"; volver.hidden = true;
-  volver.onclick = () => { M.hidden = false; volver.hidden = true; inicio(); };
-  document.querySelector(".header-actions").prepend(volver);
+  volver.onclick = () => { M.hidden = false; volver.hidden = true; const aPres = desdeFormato; desdeFormato = false; (aPres ? previa : inicio)(); };
+  volver.className = "btn-primary no-print";
+  volver.style.cssText = "position:fixed;right:16px;bottom:16px;z-index:400;box-shadow:0 4px 14px rgba(0,0,0,.35)";
+  document.body.append(volver);
   const base = document.createElement("button");
   base.id = "mBase"; base.textContent = `Restaurar las ${DEFAULT_APUS.length} partidas base`;
   base.onclick = () => {
@@ -1675,7 +1683,7 @@ label:focus-within,button:focus-visible,input:focus-visible,select:focus-visible
     saveState(); applyState(); renderAll(); window.pintarPresupuesto?.();
     alert(`Se restauraron las ${DEFAULT_APUS.length} partidas base.`);
   };
-  volver.after(base);
+  document.querySelector(".header-actions").prepend(base);
   const volverPres = document.createElement("button");
   volverPres.id = "mVolverPres"; volverPres.textContent = "Vista simple";
   volverPres.onclick = () => volver.onclick();
