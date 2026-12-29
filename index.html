@@ -1542,12 +1542,13 @@ label:focus-within,button:focus-visible,input:focus-visible,select:focus-visible
   const TIPOS = ["Material", "Mano de Obra", "Maquinaria", "Subcontrato"];
   const norm = s => String(s).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
   const reales = () => (state.presupuesto || []).filter(f => !f.ej && state.apus.some(a => a.id === f.id));
-  let d, original, sel = 0;
+  let d, original, sel = 0, origen = null, cantidad = "";
   const vista = (clase, html) => { M.className = clase; V.innerHTML = html; M.scrollTop = 0; document.body.style.overflow = "hidden"; };
   const $m = id => document.getElementById(id);
   const cambio = () => JSON.stringify(d) !== original;
 
   function inicio() {
+    origen = null; cantidad = "";
     vista("inicio", `<input id="mQ" type="search" placeholder="Escribe una partida, por ejemplo: hormigón" aria-label="Buscar partida" autocomplete="off"><ul id="mLista"></ul>
       <div class="barra"><button id="mPres">Ver presupuesto (${reales().length})</button><button id="mFull">Vista completa</button></div>`);
     const q = $m("mQ"), lista = $m("mLista");
@@ -1574,7 +1575,7 @@ label:focus-within,button:focus-visible,input:focus-visible,select:focus-visible
   function abrir(a) { d = structuredClone(a); calcTotals(d); original = JSON.stringify(d); editor(); }
 
   function editor() {
-    vista("editando", `<div class="barra"><button id="mAtras">Volver al buscador</button></div>
+    vista("editando", `<div class="barra"><button id="mAtras">${origen ? "Volver al presupuesto" : "Volver al buscador"}</button></div>
       <h2>Análisis de precio unitario</h2>
       <div class="nom"><input data-a="name" value="${esc(d.name)}" aria-label="Nombre de la partida"><input data-a="unit" value="${esc(d.unit)}" aria-label="Unidad"></div>
       <div style="overflow-x:auto"><table class="apu"><tr><th>Recurso</th><th>Unidad</th><th>Cantidad</th><th>P. unitario</th><th>Tipo</th><th class="num">Subtotal</th><th></th></tr>
@@ -1585,9 +1586,9 @@ label:focus-within,button:focus-visible,input:focus-visible,select:focus-visible
       </table></div>
       <button id="mMas">Agregar recurso</button>
       <p>Los subtotales son costo directo; el neto suma leyes sociales, gastos generales y utilidad.</p><p class="total" id="mTotal"></p><p class="uf-total total" id="mUF"></p>
-      <div class="barra"><label for="mCant">Cantidad para el presupuesto</label><input id="mCant" type="number" min="0" step="any" style="width:110px"></div>
+      <div class="barra"><label for="mCant">Cantidad para el presupuesto</label><input id="mCant" type="number" min="0" step="any" style="width:110px" value="${esc(cantidad)}"></div>
       <div class="barra"><button id="mGuardar" class="btn-success">Guardar como partida nueva</button><button id="mIncluir" class="btn-primary"></button></div><p id="mAviso" role="status" class="barra"></p>`);
-    $m("mAtras").onclick = () => { if (!cambio() || confirm("Hay cambios sin guardar. ¿Descartarlos?")) inicio(); };
+    $m("mAtras").onclick = () => { if (!cambio() || confirm("Hay cambios sin guardar. ¿Descartarlos?")) (origen ? previa : inicio)(); };
     $m("mMas").onclick = () => { d.items.push({ type: "Material", desc: "", unit: "un", qty: 1, price: 0 }); editor(); };
     $m("mGuardar").onclick = () => { guardar(); despues("Partida nueva guardada."); };
     $m("mIncluir").onclick = () => {
@@ -1595,9 +1596,9 @@ label:focus-within,button:focus-visible,input:focus-visible,select:focus-visible
       if (!(cant > 0)) { $m("mAviso").textContent = "Escribe una cantidad mayor que cero."; return $m("mCant").focus(); }
       if (cambio()) guardar();
       state.presupuesto = reales();
-      const f = state.presupuesto.find(x => x.id === d.id);
-      if (f) f.cant += cant; else state.presupuesto.push({ id: d.id, cant });
-      saveState(); window.pintarPresupuesto?.(); despues("Partida incluida en el presupuesto.");
+      const f = state.presupuesto.find(x => x.id === (origen || d.id));
+      if (f && origen) { f.id = d.id; f.cant = cant; origen = d.id; } else if (f) f.cant += cant; else state.presupuesto.push({ id: d.id, cant });
+      saveState(); window.pintarPresupuesto?.(); despues(origen ? "Presupuesto actualizado." : "Partida incluida en el presupuesto.");
     };
     refrescar();
   }
@@ -1607,7 +1608,7 @@ label:focus-within,button:focus-visible,input:focus-visible,select:focus-visible
     $m("mTotal").innerHTML = `Neto ${clp(t.neto)}<br>IVA ${clp(t.total - t.neto)}<br>Total ${clp(t.total)} por ${esc(d.unit)}`;
     $m("mUF").dataset.pesos = t.total; window.pintarUF?.();
     $m("mGuardar").disabled = !c;
-    $m("mIncluir").textContent = c ? "Guardar como nueva e incluir" : "Incluir al presupuesto";
+    $m("mIncluir").textContent = origen ? (c ? "Guardar como nueva y actualizar presupuesto" : "Actualizar presupuesto") : (c ? "Guardar como nueva e incluir" : "Incluir al presupuesto");
     d.items.forEach((it, i) => { V.querySelector(`[data-i="${i}"] .sub`).textContent = clp(it.qty * it.price); });
     d.items.forEach((it, i) => { if (esDesgaste(it)) V.querySelector(`[data-i="${i}"] [data-k="price"]`).value = Math.round(it.price * 100) / 100; });
   }
@@ -1631,7 +1632,7 @@ label:focus-within,button:focus-visible,input:focus-visible,select:focus-visible
     const F = reales().map(f => { const a = state.apus.find(x => x.id === f.id); return { a, cant: f.cant, pu: Math.round(calcTotals(a).neto) }; });
     const neto = F.reduce((s, f) => s + f.pu * f.cant, 0), total = neto * (1 + state.params.iva / 100);
     vista("editando", `<div class="barra"><button id="mSeguir">Volver al buscador</button></div><h2>Presupuesto</h2>` + (F.length ?
-      `<div style="overflow-x:auto"><table><tr><th>Partida</th><th>Cantidad</th><th class="num">P. unitario</th><th class="num">Subtotal</th><th></th></tr>${F.map((f, i) => `<tr><td>${esc(f.a.name)}${esEstimada(f.a) ? " (estimado sin cotizar)" : ""}</td><td>${f.cant.toLocaleString("es-CL")} ${esc(f.a.unit)}</td><td class="num">${clp(f.pu)}</td><td class="num">${clp(f.pu * f.cant)}</td><td><button data-q="${i}" aria-label="Quitar">✕</button></td></tr>`).join("")}</table></div>
+      `<div style="overflow-x:auto"><table><tr><th>Partida</th><th>Cantidad</th><th class="num">P. unitario</th><th class="num">Subtotal</th><th></th></tr>${F.map((f, i) => `<tr><td>${esc(f.a.name)}${esEstimada(f.a) ? " (estimado sin cotizar)" : ""}</td><td>${f.cant.toLocaleString("es-CL")} ${esc(f.a.unit)}</td><td class="num">${clp(f.pu)}</td><td class="num">${clp(f.pu * f.cant)}</td><td style="white-space:nowrap"><button data-e="${i}">✏️ Editar APU</button> <button data-q="${i}" aria-label="Quitar">✕</button></td></tr>`).join("")}</table></div>
        <p class="total">Neto ${clp(neto)}<br>IVA ${clp(total - neto)}<br>Total ${clp(total)}</p><p class="uf-total total" data-pesos="${total}"></p>
        <div class="barra"><button id="mEditar">✏️ Editar presupuesto</button><button id="mPdf" class="btn-primary">🖨️ Imprimir / PDF presupuesto</button><button id="mXlsx">📊 Descargar Excel presupuesto</button></div>`
       : "<p>El presupuesto está vacío. Busca una partida e inclúyela.</p>"));
@@ -1646,10 +1647,13 @@ label:focus-within,button:focus-visible,input:focus-visible,select:focus-visible
     };
     $m("mPdf").onclick = () => { window.imprimirPresupuesto = true; window.print(); };
     $m("mXlsx").onclick = () => $m("pXlsx").click();
-    V.querySelector("table").onclick = e => { const i = e.target.dataset.q; if (i === undefined) return; const L = reales(); L.splice(Number(i), 1); state.presupuesto = L; saveState(); window.pintarPresupuesto?.(); previa(); };
+    V.querySelector("table").onclick = e => { const j = e.target.dataset.e;
+      if (j !== undefined) { const f = reales()[j]; origen = f.id; cantidad = f.cant; return abrir(state.apus.find(a => a.id === f.id)); }
+      const i = e.target.dataset.q; if (i === undefined) return; const L = reales(); L.splice(Number(i), 1); state.presupuesto = L; saveState(); window.pintarPresupuesto?.(); previa(); };
   }
 
   V.addEventListener("input", e => {
+    if (e.target.id === "mCant") cantidad = e.target.value;
     const k = e.target.dataset.k, a = e.target.dataset.a;
     if (!k && !a) return;
     if (a) d[a] = e.target.value;
