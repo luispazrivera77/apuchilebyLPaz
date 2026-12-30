@@ -1363,17 +1363,29 @@ label:focus-within,button:focus-visible,input:focus-visible,select:focus-visible
     const ns = 'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"', rel = "http://schemas.openxmlformats.org/officeDocument/2006/relationships", ct = "application/vnd.openxmlformats-officedocument.spreadsheetml.";
     const xf = (font, fill, border, num = 0) => `<xf numFmtId="${num}" fontId="${font}" fillId="${fill}" borderId="${border}" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1"><alignment vertical="top"${num ? "" : ' wrapText="' + (font === 2 ? 0 : 1) + '"'}/></xf>`;
     const lado = n => `<${n} style="thin"/>`;
-    const logo = (window.datosInforme || {}).logo, dib = [];
+    const info = window.datosInforme || {}, dib = [];
+    const imgs = [["logo", 180, 70], ["firma", 180, 70], ["timbre", 150, 100]].filter(([k]) => info[k]).map(([k, mw, mh]) => {
+      const png = Uint8Array.from(atob(info[k].split(",")[1]), c => c.charCodeAt(0)), v = new DataView(png.buffer);
+      const w = v.getUint32(16), h = v.getUint32(20), f = Math.min(1, mw / w, mh / h);
+      return { k, png, cx: Math.round(w * f * 9525), cy: Math.round(h * f * 9525) };
+    });
+    const logo = imgs.length; // hay al menos una imagen
     if (logo) {
-      const png = Uint8Array.from(atob(logo.split(",")[1]), c => c.charCodeAt(0)), v = new DataView(png.buffer);
-      const w = v.getUint32(16), h = v.getUint32(20), f = Math.min(1, 180 / w, 70 / h);
-      const cx = Math.round(w * f * 9525), cy = Math.round(h * f * 9525), pk = "http://schemas.openxmlformats.org/package/2006/relationships";
-      const enlace = (tipo, destino) => `<Relationships xmlns="${pk}"><Relationship Id="rId1" Type="${rel}/${tipo}" Target="${destino}"/></Relationships>`;
-      dib.push(["xl/media/logo.png", png]);
-      hojas.forEach((h, n) => dib.push(
-        [`xl/worksheets/_rels/sheet${n + 1}.xml.rels`, enlace("drawing", `../drawings/drawing${n + 1}.xml`)],
-        [`xl/drawings/_rels/drawing${n + 1}.xml.rels`, enlace("image", "../media/logo.png")],
-        [`xl/drawings/drawing${n + 1}.xml`, `<xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="${rel}"><xdr:oneCellAnchor><xdr:from><xdr:col>0</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>0</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:from><xdr:ext cx="${cx}" cy="${cy}"/><xdr:pic><xdr:nvPicPr><xdr:cNvPr id="1" name="Logo"/><xdr:cNvPicPr/></xdr:nvPicPr><xdr:blipFill><a:blip r:embed="rId1"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill><xdr:spPr><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></xdr:spPr></xdr:pic><xdr:clientData/></xdr:oneCellAnchor></xdr:wsDr>`]));
+      const pk = "http://schemas.openxmlformats.org/package/2006/relationships";
+      const enlaces = l => `<Relationships xmlns="${pk}">${l.map(([tipo, destino], i) => `<Relationship Id="rId${i + 1}" Type="${rel}/${tipo}" Target="${destino}"/>`).join("")}</Relationships>`;
+      imgs.forEach(m => dib.push([`xl/media/${m.k}.png`, m.png]));
+      hojas.forEach((h, n) => {
+        let fila = (h.xml.match(/<row /g) || []).length + 1; // firma y timbre van bajo la tabla
+        const anclas = imgs.map((m, i) => {
+          const r = m.k === "logo" ? 0 : fila;
+          if (m.k !== "logo") fila += Math.ceil(m.cy / 9525 / 17) + 1;
+          return `<xdr:oneCellAnchor><xdr:from><xdr:col>0</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>${r}</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:from><xdr:ext cx="${m.cx}" cy="${m.cy}"/><xdr:pic><xdr:nvPicPr><xdr:cNvPr id="${i + 1}" name="${m.k}"/><xdr:cNvPicPr/></xdr:nvPicPr><xdr:blipFill><a:blip r:embed="rId${i + 1}"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill><xdr:spPr><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></xdr:spPr></xdr:pic><xdr:clientData/></xdr:oneCellAnchor>`;
+        }).join("");
+        dib.push(
+          [`xl/worksheets/_rels/sheet${n + 1}.xml.rels`, enlaces([["drawing", `../drawings/drawing${n + 1}.xml`]])],
+          [`xl/drawings/_rels/drawing${n + 1}.xml.rels`, enlaces(imgs.map(m => ["image", `../media/${m.k}.png`]))],
+          [`xl/drawings/drawing${n + 1}.xml`, `<xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="${rel}">${anclas}</xdr:wsDr>`]);
+      });
     }
     return zip([
       ...dib,
@@ -1409,7 +1421,8 @@ label:focus-within,button:focus-visible,input:focus-visible,select:focus-visible
   const card = document.createElement("div"); card.className = "card no-print"; card.id = "sec-informe";
   card.innerHTML = `<div class="card-header" onclick="toggleCard(this)"><h2>🧾 Datos para PDF y Excel</h2><span class="chevron">▼</span></div><div class="card-body">
     <div class="form-grid">${campos.map(([k, t, tipo]) => `<div><label for="inf_${k}">${t}</label><input id="inf_${k}" type="${tipo || "text"}" maxlength="120"></div>`).join("")}
-    <div><label for="inf_logo">Logo (PNG o JPG)</label><input id="inf_logo" type="file" accept="image/png,image/jpeg,image/webp"></div></div>
+    <div><label for="inf_logo">Logo (PNG o JPG)</label><input id="inf_logo" type="file" accept="image/png,image/jpeg,image/webp"></div>
+    ${[["firma", "Firma digital"], ["timbre", "Timbre"]].map(([k, t]) => `<div><label for="inf_${k}">${t} (PNG o JPG)</label><input id="inf_${k}" type="file" accept="image/png,image/jpeg,image/webp"><div id="inf_vista_${k}" style="margin-top:8px"></div><button type="button" id="inf_quitar_${k}" class="btn-danger btn-sm" style="margin-top:8px">Quitar ${k}</button></div>`).join("")}</div>
     <div id="inf_vista" style="margin-top:10px"></div>
     <button type="button" id="inf_quitar" class="btn-danger btn-sm" style="margin-top:8px">Quitar logo</button>
     <p id="inf_aviso" role="status" style="margin-top:8px"></p></div>`;
@@ -1440,12 +1453,40 @@ label:focus-within,button:focus-visible,input:focus-visible,select:focus-visible
   el("quitar").addEventListener("click", () => { if (datos.logo) window.confirmarQuitar("¿Está seguro de que quiere quitar el logo?", () => { delete datos.logo; el("logo").value = ""; mostrar(); guardar(); }); });
   mostrar();
 
+  // Firma y timbre: se guardan como PNG y el fondo blanco queda transparente
+  const extras = ["firma", "timbre"];
+  const mostrarExtra = k => {
+    el("vista_" + k).textContent = ""; el("quitar_" + k).hidden = !datos[k];
+    if (datos[k]) { const i = new Image(); i.src = datos[k]; i.alt = k; i.style.cssText = "max-width:180px;max-height:90px;background:#fff;border-radius:6px"; el("vista_" + k).append(i); }
+  };
+  extras.forEach(k => {
+    el(k).addEventListener("change", e => {
+      const archivo = e.target.files[0]; if (!archivo) return;
+      const url = URL.createObjectURL(archivo), img = new Image();
+      img.onload = () => {
+        const f = Math.min(1, 600 / img.width, 400 / img.height), c = document.createElement("canvas");
+        c.width = Math.max(1, Math.round(img.width * f)); c.height = Math.max(1, Math.round(img.height * f));
+        const g = c.getContext("2d"); g.drawImage(img, 0, 0, c.width, c.height);
+        const px = g.getImageData(0, 0, c.width, c.height), d = px.data;
+        for (let i = 0; i < d.length; i += 4) if (d[i] > 225 && d[i + 1] > 225 && d[i + 2] > 225) d[i + 3] = 0;
+        g.putImageData(px, 0, 0);
+        datos[k] = c.toDataURL("image/png"); URL.revokeObjectURL(url); mostrarExtra(k); guardar();
+      };
+      img.onerror = () => { URL.revokeObjectURL(url); el("aviso").textContent = "No se pudo leer la imagen. Use un PNG o JPG."; };
+      img.src = url;
+    });
+    el("quitar_" + k).addEventListener("click", () => { if (datos[k]) window.confirmarQuitar("¿Está seguro de que quiere quitar " + (k === "firma" ? "la firma?" : "el timbre?"), () => { delete datos[k]; el(k).value = ""; mostrarExtra(k); guardar(); }); });
+    mostrarExtra(k);
+  });
+
   // Restaura los datos del informe desde un respaldo (reemplaza los actuales)
   window.cargarInforme = nuevo => {
     Object.keys(datos).forEach(k => delete datos[k]);
     campos.forEach(([k]) => { if (typeof nuevo[k] === "string") datos[k] = nuevo[k]; el(k).value = datos[k] || ""; });
     if (typeof nuevo.logo === "string" && nuevo.logo.startsWith("data:image/")) datos.logo = nuevo.logo;
-    el("logo").value = ""; mostrar(); guardar();
+    el("logo").value = ""; mostrar();
+    extras.forEach(k => { if (typeof nuevo[k] === "string" && nuevo[k].startsWith("data:image/")) datos[k] = nuevo[k]; el(k).value = ""; mostrarExtra(k); });
+    guardar();
   };
 
   // Se ejecuta después de armar la hoja de impresión
@@ -1464,6 +1505,15 @@ label:focus-within,button:focus-visible,input:focus-visible,select:focus-visible
       cab.append(t);
     }
     hoja.prepend(cab);
+    if (datos.firma || datos.timbre) {
+      const pie = document.createElement("div");
+      pie.style.cssText = "display:flex;justify-content:flex-end;align-items:flex-end;gap:32px;margin-top:32px;break-inside:avoid";
+      if (datos.timbre) { const i = new Image(); i.src = datos.timbre; i.alt = "Timbre"; i.style.cssText = "max-width:160px;max-height:110px"; pie.append(i); }
+      const caja = document.createElement("div"); caja.style.cssText = "text-align:center;min-width:220px";
+      if (datos.firma) { const i = new Image(); i.src = datos.firma; i.alt = "Firma"; i.style.cssText = "display:block;margin:0 auto;max-width:200px;max-height:80px"; caja.append(i); }
+      const linea = document.createElement("div"); linea.style.cssText = "border-top:1px solid #000;padding-top:4px"; linea.textContent = datos.autor || "Firma"; caja.append(linea);
+      pie.append(caja); hoja.append(pie);
+    }
   });
 })();
 </script>
@@ -1508,7 +1558,7 @@ label:focus-within,button:focus-visible,input:focus-visible,select:focus-visible
   const NOTAS = {
     "sec-catalogo": ["El nombre o capítulo del trabajo.", "La partida cargada en el panel de trabajo.", "Antes de crear una partida nueva, busca una parecida y duplícala."],
     "sec-parametros": ["Tus porcentajes de leyes sociales, gastos generales, utilidad e IVA.", "Precios recalculados en todo el catálogo.", "Revísalos antes de entregar un presupuesto, porque cambian todos los totales."],
-    "sec-informe": ["Obra, ubicación, mandante, responsable, fecha y logo.", "Un encabezado para la impresión o PDF.", "Complétalos antes de exportar y confirma la fecha."],
+    "sec-informe": ["Obra, ubicación, mandante, responsable, fecha, logo, firma y timbre.", "Un encabezado para la impresión o PDF.", "Complétalos antes de exportar y confirma la fecha."],
     "sec-simple": ["Solo la cantidad de trabajo, en la unidad indicada.", "Un total aproximado con IVA y su desglose.", "Mide en terreno. El cálculo no agrega pérdidas por tu cuenta."],
     "sec-detalle": ["Nombre, capítulo y unidad de la partida.", "Una partida identificada correctamente.", "Si vas a hacer una variante, duplica primero para conservar la original."],
     "sec-recursos": ["Descripción, unidad, cantidad y precio de cada recurso.", "El costo de hacer una unidad del trabajo.", "Ingresa cantidades por 1 unidad de la partida, no por toda la obra."],
@@ -1526,7 +1576,7 @@ label:focus-within,button:focus-visible,input:focus-visible,select:focus-visible
   const AYUDA = {
     filterChapter: "Muestra solo las partidas de un capítulo.", searchApu: "Escribe parte del nombre del trabajo.", sortApu: "Cambia el orden de la lista, no los datos.",
     paramLS: "Costos del empleador que se suman a la mano de obra.", paramGG: "Porcentaje sobre el costo directo para administrar la obra.", paramUT: "Ganancia, como porcentaje del costo directo.", paramIVA: "Impuesto que se suma al precio neto.",
-    inf_obra: "Nombre con que aparecerá en el informe.", inf_ubicacion: "Dirección o lugar de la obra.", inf_mandante: "Quien encarga la obra.", inf_autor: "Quien prepara el presupuesto.", inf_fecha: "Fecha que se mostrará en el informe.", inf_logo: "Imagen opcional para el encabezado.",
+    inf_firma: "Imagen de tu firma, idealmente sobre fondo blanco.", inf_timbre: "Imagen del timbre, idealmente sobre fondo blanco.", inf_obra: "Nombre con que aparecerá en el informe.", inf_ubicacion: "Dirección o lugar de la obra.", inf_mandante: "Quien encarga la obra.", inf_autor: "Quien prepara el presupuesto.", inf_fecha: "Fecha que se mostrará en el informe.", inf_logo: "Imagen opcional para el encabezado.",
     simpleQty: "Cantidad total, en la unidad de la partida.",
     apuName: "Describe el trabajo y sus medidas principales.", apuCategory: "Grupo al que pertenece la partida.", apuUnit: "Unidad en que se mide y se paga.",
     itemType: "Material, mano de obra, maquinaria o subcontrato.", itemDesc: "Qué se compra, arrienda o contrata.", itemUnit: "Unidad del recurso, por ejemplo kg, hh o un.", itemQty: "Cuánto se usa para 1 unidad de la partida.", itemPrice: "Precio en pesos de 1 unidad del recurso, sin IVA.",
