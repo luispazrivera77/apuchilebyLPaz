@@ -1834,7 +1834,9 @@ label:focus-within,button:focus-visible,input:focus-visible,select:focus-visible
   const contacto = document.querySelector('.header-actions a[href^="https://wa.me/"]')?.cloneNode(true);
   if (contacto) {
     const pie = document.createElement("div"); pie.className = "barra no-print";
-    contacto.style.cssText += ";display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:8px 16px;border-radius:999px;font-weight:700";
+    contacto.className = ""; contacto.style.cssText = "display:inline-flex;align-items:center;min-height:44px;padding:4px 10px;font-size:.85rem;color:var(--text);opacity:.6;text-decoration:none";
+    const icono = contacto.querySelector("svg"); icono.style.color = "#25d366";
+    contacto.replaceChildren(icono, "Contacto"); contacto.setAttribute("aria-label", contacto.title);
     pie.append(contacto); document.querySelector("#mini .caja").append(pie);
   }
 
