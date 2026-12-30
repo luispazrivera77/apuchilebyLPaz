@@ -141,6 +141,7 @@ td.num, th.num { text-align:right; font-variant-numeric:tabular-nums; }
         <div class="card-header" onclick="toggleCard(this)"><h2>📝 Datos de la Partida</h2><span class="chevron">▼</span></div>
         <div class="card-body">
           <div class="form-grid-4">
+            <div><label for="apuCode">Número de ítem</label><input id="apuCode" type="text" maxlength="12" /></div>
             <div style="grid-column:span 2"><label>Nombre de la partida</label><input id="apuName" type="text" /></div>
             <div><label>Capítulo / Especialidad</label><input id="apuCategory" type="text" /></div>
             <div><label>Unidad</label><select id="apuUnit"><option>m³</option><option>m²</option><option>ml</option><option>un</option><option>kg</option><option>gl</option><option>hh</option></select></div>
@@ -620,7 +621,7 @@ function importarMisApu(alTerminar) {
       if (ya.has(firma(a))) return;
       ya.add(firma(a));
       if (!esPropia({ id: a.id }) || state.apus.some(x => x.id === a.id)) { while (state.apus.some(x => x.id === "apu-" + id)) id++; a.id = "apu-" + id; }
-      state.apus.push({ ...a, code: "", category: String(a.category || "General") }); n++;
+      state.apus.push({ ...a, code: String(a.code || ""), category: String(a.category || "General") }); n++;
     });
     saveState(); applyState(); renderAll(); window.pintarPresupuesto?.();
     alert(`APU importados: ${n}. Repetidos que se omitieron: ${lista.length - n}.`);
@@ -632,7 +633,23 @@ const enOrigen = (a, o) => o === "todos" || (o === "mis") === esPropia(a);
 function toggleCard(header) { header.parentElement.classList.toggle("collapsed"); }
 const getActiveApu = () => state.apus.find(a => a.id === state.activeId) || state.apus[0];
 
+// Número de ítem de los APU propios: P.001, P.002… sin repetir
+function asignarCodigos() {
+  const usados = new Set(state.apus.filter(a => !esPropia(a)).map(a => a.code));
+  let n = Math.max(0, ...state.apus.map(a => Number(/^P\.(\d+)$/.exec(a.code || "")?.[1] || 0)));
+  state.apus.filter(esPropia).forEach(a => {
+    if (!a.code || usados.has(a.code)) a.code = "P." + String(++n).padStart(3, "0");
+    usados.add(a.code);
+  });
+}
+// Cambia el número de un APU propio; vacío vuelve al correlativo automático
+function cambiarCodigo(apu, valor) {
+  const code = valor.trim().replace(/[<>]/g, "");
+  if (code && state.apus.some(a => a !== apu && String(a.code).toLowerCase() === code.toLowerCase())) { alert(`El número ${code} ya está en uso.`); return false; }
+  apu.code = code; saveState(); renderAll(); window.pintarPresupuesto?.(); return true;
+}
 function saveState() {
+  asignarCodigos();
   try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) { console.warn("No se pudo guardar:", e); }
 }
 function applyState() {
@@ -650,6 +667,7 @@ function loadState() {
     // Limpia "Materiales netos" y la merma en descripciones guardadas con versiones anteriores
     state.apus.forEach(a => a.items.forEach(i => { i.desc = String(i.desc).replace(/^Materiales netos(?: \([^)]*\))? — | — Materiales netos(?: \([^)]*\))?$/, ""); }));
   } catch (e) { console.warn("No se pudo cargar:", e); }
+  saveState(); // numera los APU guardados antes sin número
   applyState();
 }
 
@@ -703,6 +721,7 @@ function renderActiveApu() {
   const apu = getActiveApu();
   $("loadedName").textContent = (apu.code ? apu.code + " — " : "") + apu.name;
   $("apuName").value = apu.name;
+  $("apuCode").value = apu.code || ""; $("apuCode").disabled = !esPropia(apu);
   $("apuCategory").value = apu.category;
   $("apuUnit").value = apu.unit;
   calcTotals(apu);
@@ -745,6 +764,7 @@ $("btnNewApu").addEventListener("click", () => {
   if (!vacia) return addApu({ name: "Nueva partida sin título", category: "General", unit: "m²", items: [] });
   state.activeId = vacia.id; saveState(); renderAll();
 });
+$("apuCode").addEventListener("change", e => { const a = getActiveApu(); if (!cambiarCodigo(a, e.target.value)) e.target.value = a.code; });
 $("btnDuplicateApu").addEventListener("click", () => { const a = getActiveApu(); addApu({ ...structuredClone(a), name: a.name + " (Copia)" }); });
 $("btnDeleteApu").addEventListener("click", () => {
   if (state.apus.length <= 1) return alert("Debe quedar al menos una partida.");
@@ -1738,6 +1758,7 @@ label:focus-within,button:focus-visible,input:focus-visible,select:focus-visible
   function editor() {
     vista("editando", `<div class="barra"><button id="mAtras">${origen ? "Volver al presupuesto" : "Volver al buscador"}</button></div>
       <h2>Análisis de precio unitario</h2>
+      <div class="barra"><label for="mCod">Número de ítem</label><input id="mCod" maxlength="12" style="width:110px" value="${esc(d.code || "")}" ${esPropia(d) ? "" : "disabled"}></div>
       <div class="nom"><input data-a="name" value="${esc(d.name)}" aria-label="Nombre de la partida"><input data-a="unit" value="${esc(d.unit)}" aria-label="Unidad"></div>
       <div style="overflow-x:auto"><table class="apu"><tr><th>Recurso</th><th>Unidad</th><th>Cantidad</th><th>P. unitario</th><th>Tipo</th><th class="num">Subtotal</th><th></th></tr>
       ${d.items.map((it, i) => { const fijo = esDesgaste(it) ? "disabled" : ""; return `<tr data-i="${i}">
@@ -1750,6 +1771,11 @@ label:focus-within,button:focus-visible,input:focus-visible,select:focus-visible
       <div class="barra"><label for="mCant">Cantidad para el presupuesto</label><input id="mCant" type="number" min="0" step="any" style="width:110px" value="${esc(cantidad)}"></div>
       <div class="barra"><button id="mGuardar" class="btn-success">Guardar como partida nueva</button><button id="mIncluir" class="btn-primary"></button></div><p id="mAviso" role="status" class="barra"></p>`);
     $m("mAtras").onclick = () => { if (!cambio() || confirm("Hay cambios sin guardar. ¿Descartarlos?")) (origen ? previa : inicio)(); };
+    $m("mCod").onchange = e => {
+      const apu = state.apus.find(a => a.id === d.id);
+      if (cambiarCodigo(apu, e.target.value)) { d.code = apu.code; original = JSON.stringify({ ...JSON.parse(original), code: apu.code }); }
+      e.target.value = d.code;
+    };
     $m("mMas").onclick = () => { d.items.push({ type: "Material", desc: "", unit: "un", qty: 1, price: 0 }); editor(); };
     $m("mGuardar").onclick = () => { guardar(); despues("Guardada en Mis APU."); };
     $m("mIncluir").onclick = () => {
@@ -1781,6 +1807,7 @@ label:focus-within,button:focus-visible,input:focus-visible,select:focus-visible
     addApu(nueva);
     d = structuredClone(nueva); original = JSON.stringify(d);
     V.querySelector('[data-a="name"]').value = d.name;
+    $m("mCod").value = d.code; $m("mCod").disabled = false;
   }
 
   function despues(msg) {
