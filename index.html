@@ -1681,7 +1681,7 @@ label:focus-within,button:focus-visible,input:focus-visible,select:focus-visible
   function inicio() {
     origen = null; cantidad = "";
     vista("inicio", `<input id="mQ" type="search" placeholder="Escribe una partida, por ejemplo: hormigón" aria-label="Buscar partida" autocomplete="off"><div class="barra" id="mOrigen" role="group" aria-label="Buscar en">${[["todos", "Todos"], ["base", "Precargados"], ["mis", `Mis APU (${state.apus.filter(esPropia).length})`]].map(([v, t]) => `<button type="button" data-o="${v}">${t}</button>`).join("")}</div><ul id="mLista"></ul>
-      <div class="barra"><button id="mPres">Ver presupuesto (${reales().length})</button><button id="mFull">Vista completa</button></div>`);
+      <div class="barra"><button id="mPres">Ver presupuesto (${reales().length})</button><button id="mFull">Vista completa</button><button id="mGuia" type="button">📖 Guía de uso</button></div>`);
     const q = $m("mQ"), lista = $m("mLista");
     q.oninput = () => {
       const w = norm(q.value).split(/\s+/).filter(Boolean); sel = 0;
@@ -1997,6 +1997,43 @@ label:focus-within,button:focus-visible,input:focus-visible,select:focus-visible
 
   pintar();
   document.body.appendChild(boton);
+})();
+</script>
+<!-- Panel flotante con la guía de uso -->
+<style>
+#guia{margin:auto;width:min(760px,92vw);height:85vh;height:85dvh;max-width:none;max-height:none;padding:0;border:1px solid var(--border);border-radius:16px;background:var(--surface);color:var(--text);box-shadow:0 20px 60px rgba(0,0,0,.35)}
+#guia[open]{display:flex;flex-direction:column}
+#guia::backdrop{background:rgba(15,23,42,.55)}
+#guia header{margin:0;border:0;border-radius:0;box-shadow:none;background:none;position:static;flex:none;display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 20px;border-bottom:1px solid var(--border)}
+#guia h2{margin:0;font-size:1.2rem}
+#guia header button{min-width:44px;min-height:44px}
+#guia .texto{overflow:auto;padding:4px 20px 24px;line-height:1.6}
+#guia h3{margin:20px 0 4px;font-size:1.05rem}
+#guia ol,#guia ul{margin:4px 0;padding-left:22px}
+#guia .texto p{margin:8px 0}
+#mGuia{font-size:.85rem}
+@media print{#guia{display:none!important}}
+</style>
+<dialog id="guia" aria-labelledby="guiaTitulo">
+<header><h2 id="guiaTitulo">Guía de uso</h2><button type="button" id="guiaCerrar" aria-label="Cerrar guía">✕</button></header>
+<div class="texto">
+<p>Un APU (análisis de precio unitario) muestra cuánto cuesta hacer una unidad de un trabajo, por ejemplo 1 m² de pintura. Los precios son <b>valores de referencia, no una cotización</b>.</p>
+<h3>Buscar una partida</h3><ol><li>En el inicio, escribe el trabajo, por ejemplo «hormigón».</li><li>Filtra con <b>Todos</b>, <b>Precargados</b> o <b>Mis APU</b>.</li><li>Elige la partida.</li></ol><p><b>Vista completa</b> muestra el catálogo y todas las herramientas; <b>Vista simple</b> regresa al buscador. Las flechas de abajo a la izquierda activan la pantalla completa (si el navegador lo permite).</p>
+<h3>Calcular un costo</h3><ol><li>Carga la partida (en el celular, el panel aparece bajo el catálogo).</li><li>Pulsa <b>Calcular cuánto cuesta</b>.</li><li>Escribe la cantidad en la unidad indicada.</li><li>Revisa el total con IVA. El cálculo no agrega pérdidas por su cuenta.</li></ol>
+<h3>Armar un presupuesto</h3><ol><li>Abre <b>Presupuesto de la obra</b>.</li><li>Si hay filas de ejemplo, pulsa <b>Borrar ejemplo</b>.</li><li>Busca una partida, escribe la cantidad y pulsa <b>Agregar al presupuesto</b>.</li><li>Revisa el neto, el IVA y el total.</li></ol>
+<h3>Ajustar precios</h3><ul><li><b>Parámetros Globales:</b> leyes sociales, gastos generales, utilidad e IVA. Cambian todos los totales.</li><li><b>Ver y agregar recursos:</b> ingresa cantidades para 1 unidad de la partida.</li><li><b>Ajustar con un presupuesto:</b> corrige el precio con montos reales.</li><li><b>Duplicar</b> o <b>+ Nueva Partida</b> para crear las tuyas.</li></ul>
+<h3>Exportar y respaldar</h3><p>Completa <b>Datos para PDF y Excel</b> y usa <b>Imprimir / PDF</b> o <b>Descargar Excel</b>.</p><p>Los datos quedan en este navegador: respáldalos con <b>Exportar Mis APU</b> o <b>Exportar JSON</b>.</p>
+<h3>Ayuda</h3><p>Usa la <b>Guía paso a paso</b> de la app o escribe por WhatsApp a LPaz: +56 9 4152 4196.</p>
+</div>
+</dialog>
+<script>
+(function () {
+  var g = document.getElementById("guia");
+  document.addEventListener("click", function (e) {
+    if (e.target.closest("#mGuia")) { g.showModal(); g.querySelector(".texto").scrollTop = 0; }
+    // Cierra con la X o al tocar fuera del panel
+    else if (e.target === g || e.target.closest("#guiaCerrar")) g.close();
+  });
 })();
 </script>
 </body>
