@@ -1627,6 +1627,9 @@ label:focus-within,button:focus-visible,input:focus-visible,select:focus-visible
 #mini .apu td:nth-child(5)::before{content:"Tipo"}
 #mini .apu td:nth-child(6)::before{content:"Subtotal"}
 #mini .apu select,#mini .apu input{min-width:0}
+/* Celular: botones del presupuesto solo con ícono */
+#mini button .txt{display:none}
+#mini button[data-e],#mini button[data-q],#mEditar,#mFormato,#mPdf,#mXlsx{min-width:52px;font-size:1.15rem}
 }
 @media print{#mini{display:none!important}}
 </style>
@@ -1790,9 +1793,9 @@ label:focus-within,button:focus-visible,input:focus-visible,select:focus-visible
     const F = reales().map(f => { const a = state.apus.find(x => x.id === f.id); return { a, cant: f.cant, pu: Math.round(calcTotals(a).neto) }; });
     const neto = F.reduce((s, f) => s + f.pu * f.cant, 0), total = neto * (1 + state.params.iva / 100);
     vista("editando", `<div class="barra"><button id="mSeguir">Volver al buscador</button></div><h2>Presupuesto</h2>` + (F.length ?
-      `<div style="overflow-x:auto"><table><tr><th>Partida</th><th>Cantidad</th><th class="num">P. unitario</th><th class="num">Subtotal</th><th></th></tr>${F.map((f, i) => `<tr><td>${esc(f.a.name)}${esEstimada(f.a) ? " (estimado sin cotizar)" : ""}</td><td>${f.cant.toLocaleString("es-CL")} ${esc(f.a.unit)}</td><td class="num">${clp(f.pu)}</td><td class="num">${clp(f.pu * f.cant)}</td><td style="white-space:nowrap"><button data-e="${i}">✏️ Editar APU</button> <button data-q="${i}" aria-label="Quitar">✕</button></td></tr>`).join("")}</table></div>
+      `<div style="overflow-x:auto"><table><tr><th>Partida</th><th>Cantidad</th><th class="num">P. unitario</th><th class="num">Subtotal</th><th></th></tr>${F.map((f, i) => `<tr><td>${esc(f.a.name)}${esEstimada(f.a) ? " (estimado sin cotizar)" : ""}</td><td>${f.cant.toLocaleString("es-CL")} ${esc(f.a.unit)}</td><td class="num">${clp(f.pu)}</td><td class="num">${clp(f.pu * f.cant)}</td><td style="white-space:nowrap"><button data-e="${i}" aria-label="Editar APU" title="Editar APU">✏️<span class="txt"> Editar APU</span></button> <button data-q="${i}" aria-label="Quitar">✕</button></td></tr>`).join("")}</table></div>
        <p class="total">Neto ${clp(neto)}<br>IVA ${clp(total - neto)}<br>Total ${clp(total)}</p><p class="uf-total total" data-pesos="${total}"></p>
-       <div class="barra"><button id="mEditar">✏️ Editar presupuesto</button><button id="mFormato">🎨 Dar formato al presupuesto</button><button id="mPdf" class="btn-primary">🖨️ Imprimir / PDF presupuesto</button><button id="mXlsx">📊 Descargar Excel presupuesto</button></div>`
+       <div class="barra"><button id="mEditar" aria-label="Editar presupuesto" title="Editar presupuesto">✏️<span class="txt"> Editar presupuesto</span></button><button id="mFormato" aria-label="Dar formato al presupuesto" title="Dar formato al presupuesto">🎨<span class="txt"> Dar formato al presupuesto</span></button><button id="mPdf" class="btn-primary" aria-label="Imprimir / PDF presupuesto" title="Imprimir / PDF presupuesto">🖨️<span class="txt"> Imprimir / PDF presupuesto</span></button><button id="mXlsx" aria-label="Descargar Excel presupuesto" title="Descargar Excel presupuesto">📊<span class="txt"> Descargar Excel presupuesto</span></button></div>`
       : "<p>El presupuesto está vacío. Busca una partida e inclúyela.</p>"));
     window.pintarUF?.();
     $m("mSeguir").onclick = inicio;
@@ -1815,9 +1818,9 @@ label:focus-within,button:focus-visible,input:focus-visible,select:focus-visible
     };
     $m("mPdf").onclick = () => { window.imprimirPresupuesto = true; window.print(); };
     $m("mXlsx").onclick = () => $m("pXlsx").click();
-    V.querySelector("table").onclick = e => { const j = e.target.dataset.e;
+    V.querySelector("table").onclick = e => { const b = e.target.closest("button"); if (!b) return; const j = b.dataset.e;
       if (j !== undefined) { const f = reales()[j]; origen = f.id; cantidad = f.cant; return abrir(state.apus.find(a => a.id === f.id)); }
-      const i = e.target.dataset.q; if (i === undefined) return; window.confirmarQuitar(`¿Está seguro de que quiere quitar «${F[i].a.name}» del presupuesto?`, () => { const L = reales(); L.splice(Number(i), 1); state.presupuesto = L; saveState(); window.pintarPresupuesto?.(); previa(); }); };
+      const i = b.dataset.q; if (i === undefined) return; window.confirmarQuitar(`¿Está seguro de que quiere quitar «${F[i].a.name}» del presupuesto?`, () => { const L = reales(); L.splice(Number(i), 1); state.presupuesto = L; saveState(); window.pintarPresupuesto?.(); previa(); }); };
   }
 
   V.addEventListener("input", e => {
