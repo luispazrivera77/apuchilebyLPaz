@@ -1589,6 +1589,7 @@ label:focus-within,button:focus-visible,input:focus-visible,select:focus-visible
 #mLista{list-style:none;margin:8px 0;padding:0}
 #mLista button{display:flex;justify-content:space-between;gap:12px;width:100%;text-align:left;border:0;border-bottom:1px solid var(--border);border-radius:0;background:var(--surface)}
 #mLista li{display:flex;gap:6px}
+#mLista button[data-id]>:last-child{white-space:nowrap}
 #mLista button[data-borrar]{width:auto;flex:none;justify-content:center;background:var(--surface);color:#ef4444}
 #mLista button.sel,#mLista button:hover{background:var(--accent-soft)}
 #mini .barra[hidden]{display:none}
@@ -1644,18 +1645,18 @@ label:focus-within,button:focus-visible,input:focus-visible,select:focus-visible
   let donde = "todos";
   function inicio() {
     origen = null; cantidad = "";
-    vista("inicio", `<input id="mQ" type="search" placeholder="Escribe una partida, por ejemplo: hormigón" aria-label="Buscar partida" autocomplete="off"><div class="barra" id="mOrigen" role="group" aria-label="Buscar en">${[["todos", "Todos"], ["base", "Precargados"], ["mis", `Mis APU (${state.apus.filter(esPropia).length})`]].map(([v, t]) => `<button type="button" data-o="${v}">${t}</button>`).join("")}</div><div class="barra" id="mRespaldo" hidden><button type="button" id="mExportar">⬇️ Exportar Mis APU</button><button type="button" id="mImportar">⬆️ Importar Mis APU</button></div><ul id="mLista"></ul>
+    vista("inicio", `<input id="mQ" type="search" placeholder="Escribe una partida, por ejemplo: hormigón" aria-label="Buscar partida" autocomplete="off"><div class="barra" id="mOrigen" role="group" aria-label="Buscar en">${[["todos", "Todos"], ["base", "Precargados"], ["mis", `Mis APU (${state.apus.filter(esPropia).length})`]].map(([v, t]) => `<button type="button" data-o="${v}">${t}</button>`).join("")}</div><ul id="mLista"></ul>
       <div class="barra"><button id="mPres">Ver presupuesto (${reales().length})</button><button id="mFull">Vista completa</button></div>`);
     const q = $m("mQ"), lista = $m("mLista");
     q.oninput = () => {
       const w = norm(q.value).split(/\s+/).filter(Boolean); sel = 0;
-      const r = w.length || donde === "mis" ? state.apus.filter(a => { if (!enOrigen(a, donde)) return false; const t = norm(`${a.code} ${a.name} ${a.category}`); return w.every(x => t.includes(x)); }).slice(0, w.length ? 40 : Infinity) : [];
-      lista.innerHTML = r.map((a, i) => `<li><button data-id="${esc(a.id)}" class="${i ? "" : "sel"}"><span>${esc(a.code || "Mi APU")} ${esc(a.name)}</span><span>${clp(calcTotals(a).neto)} / ${esc(a.unit)}</span></button>${esPropia(a) ? `<button type="button" class="btn-danger" data-borrar="${esc(a.id)}" aria-label="Borrar ${esc(a.name)}">✕</button>` : ""}</li>`).join("") || (w.length ? "<li>No hay partidas con ese texto. Prueba con otra palabra.</li>" : donde === "mis" ? "<li>Aún no tienes APU propios. Modifica una partida y usa «Guardar como partida nueva».</li>" : "");
+      const r = w.length ? state.apus.filter(a => { if (!enOrigen(a, donde)) return false; const t = norm(`${a.code} ${a.name} ${a.category}`); return w.every(x => t.includes(x)); }).slice(0, 40) : [];
+      lista.innerHTML = r.map((a, i) => `<li><button data-id="${esc(a.id)}" class="${i ? "" : "sel"}"><span>${esc(a.code || "Mi APU")} ${esc(a.name)}</span><span>${clp(calcTotals(a).neto)} / ${esc(a.unit)}</span></button>${esPropia(a) ? `<button type="button" class="btn-danger" data-borrar="${esc(a.id)}" aria-label="Borrar ${esc(a.name)}">✕</button>` : ""}</li>`).join("") || (w.length ? "<li>No hay partidas con ese texto. Prueba con otra palabra.</li>" : "");
     };
-    const marcar = () => ($m("mRespaldo").hidden = donde !== "mis", $m("mOrigen")).querySelectorAll("button").forEach(b => { const si = b.dataset.o === donde; b.className = si ? "btn-primary" : ""; b.setAttribute("aria-pressed", si); });
-    $m("mOrigen").onclick = e => { const o = e.target.dataset.o; if (!o) return; donde = o; marcar(); q.oninput(); q.focus(); };
-    $m("mExportar").onclick = exportarMisApu;
-    $m("mImportar").onclick = () => importarMisApu(inicio);
+    const marcar = () => $m("mOrigen").querySelectorAll("button").forEach(b => { const si = b.dataset.o === donde; b.className = si ? "btn-primary" : ""; b.setAttribute("aria-pressed", si); });
+    $m("mOrigen").onclick = e => { const o = e.target.dataset.o; if (!o) return; donde = o; marcar(); q.oninput(); if (o === "todos") q.focus(); else panelApu(o); };
+    
+    
     marcar(); q.oninput();
     q.onkeydown = e => {
       const b = [...lista.querySelectorAll("button[data-id]")]; if (!b.length) return;
@@ -1666,18 +1667,52 @@ label:focus-within,button:focus-visible,input:focus-visible,select:focus-visible
     };
     lista.onclick = e => { const b = e.target.closest("button"); if (!b) return;
       const id = b.dataset.borrar; if (!id) return abrir(state.apus.find(a => a.id === b.dataset.id));
-      const apu = state.apus.find(a => a.id === id), enPres = (state.presupuesto || []).some(f => f.id === id), texto = q.value;
-      window.confirmarQuitar(`¿Está seguro de que quiere borrar el APU «${apu.name}»?`, () => {
-        state.presupuesto = (state.presupuesto || []).filter(f => f.id !== id);
-        state.apus = state.apus.filter(a => a.id !== id);
-        if (state.activeId === id) state.activeId = state.apus[0].id;
-        saveState(); renderAll(); window.pintarPresupuesto?.(); inicio();
-        $m("mQ").value = texto; $m("mQ").oninput();
-      }, (enPres ? "También se quitará del presupuesto. " : "") + "Esta acción no se puede deshacer.");
+      const texto = q.value;
+      borrarApu(id, () => { inicio(); $m("mQ").value = texto; $m("mQ").oninput(); });
     };
     $m("mPres").onclick = previa;
     $m("mFull").onclick = completa;
     q.focus();
+  }
+
+  // Panel flotante para elegir un APU sin usar el buscador
+  function panelApu(tipo) {
+    const mis = tipo === "mis", panel = document.createElement("div");
+    panel.className = "card"; panel.style.cssText = "padding:14px";
+    panel.innerHTML = `<h3 style="margin:0 0 10px">${mis ? "Mis APU" : "APU precargados"}</h3>
+      <input type="search" placeholder="Filtrar esta lista" aria-label="Filtrar esta lista" style="width:100%;margin-bottom:10px">
+      ${mis ? '<div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px"><button type="button" data-r="exp">⬇️ Exportar Mis APU</button><button type="button" data-r="imp">⬆️ Importar Mis APU</button></div>' : ""}
+      <div style="max-height:55vh;overflow:auto"></div>`;
+    const filtro = panel.querySelector("input"), caja = panel.lastElementChild;
+    const fila = a => `<div style="display:flex;gap:6px;margin-bottom:4px"><button type="button" data-id="${esc(a.id)}" style="flex:1;display:flex;justify-content:space-between;gap:12px;text-align:left"><span>${esc(a.code || "Mi APU")} ${esc(a.name)}</span><span style="white-space:nowrap">${clp(calcTotals(a).neto)} / ${esc(a.unit)}</span></button>${mis ? `<button type="button" class="btn-danger" data-borrar="${esc(a.id)}" aria-label="Borrar ${esc(a.name)}">✕</button>` : ""}</div>`;
+    const pintar = () => {
+      const w = norm(filtro.value).split(/\s+/).filter(Boolean);
+      const L = state.apus.filter(a => { const t = norm(`${a.code} ${a.name} ${a.category}`); return enOrigen(a, tipo) && w.every(x => t.includes(x)); });
+      if (!L.length) caja.innerHTML = w.length ? "<p>No hay partidas con ese texto.</p>" : "<p>Aún no tienes APU propios. Modifica una partida y usa «Guardar como partida nueva».</p>";
+      else if (mis) caja.innerHTML = L.map(fila).join("");
+      else caja.innerHTML = [...new Set(L.map(a => a.category))].map(c => { const g = L.filter(a => a.category === c);
+        return `<details${w.length ? " open" : ""} style="margin-bottom:6px"><summary style="padding:10px 4px;cursor:pointer;font-weight:700">${esc(c)} (${g.length})</summary>${g.map(fila).join("")}</details>`; }).join("");
+    };
+    filtro.oninput = pintar; pintar();
+    const cerrar = flotar(panel, inicio, "Cerrar");
+    panel.onclick = e => {
+      const b = e.target.closest("button"); if (!b) return;
+      if (b.dataset.r === "exp") return exportarMisApu();
+      if (b.dataset.r === "imp") return importarMisApu(pintar);
+      if (b.dataset.borrar) return borrarApu(b.dataset.borrar, pintar);
+      const apu = state.apus.find(a => a.id === b.dataset.id);
+      if (apu) { cerrar(); abrir(apu); }
+    };
+  }
+
+  function borrarApu(id, despuesDeBorrar) {
+    const apu = state.apus.find(a => a.id === id), enPres = (state.presupuesto || []).some(f => f.id === id);
+    window.confirmarQuitar(`¿Está seguro de que quiere borrar el APU «${apu.name}»?`, () => {
+      state.presupuesto = (state.presupuesto || []).filter(f => f.id !== id);
+      state.apus = state.apus.filter(a => a.id !== id);
+      if (state.activeId === id) state.activeId = state.apus[0].id;
+      saveState(); renderAll(); window.pintarPresupuesto?.(); despuesDeBorrar();
+    }, (enPres ? "También se quitará del presupuesto. " : "") + "Esta acción no se puede deshacer.");
   }
 
   function completa() { M.hidden = true; document.body.style.overflow = ""; renderAll(); window.pintarPresupuesto?.(); $m("mVolver").hidden = false; window.scrollTo(0, 0); }
@@ -1785,12 +1820,12 @@ label:focus-within,button:focus-visible,input:focus-visible,select:focus-visible
   const volver = document.createElement("button");
   volver.id = "mVolver"; volver.textContent = "Vista simple"; volver.hidden = true;
   // Ventana flotante sobre la Vista simple; al cerrar, alCerrar devuelve el contenido a su lugar
-  function flotar(contenido, alCerrar) {
+  function flotar(contenido, alCerrar, cierre = "Listo, volver al presupuesto") {
     const fondo = document.createElement("div"), caja = document.createElement("div"), listo = document.createElement("button");
     fondo.id = "mFondo"; fondo.className = "no-print";
     fondo.style.cssText = "position:fixed;inset:0;z-index:600;background:rgba(0,0,0,.6);overflow:auto;display:flex;padding:16px";
     caja.style.cssText = "margin:auto;width:100%;max-width:750px";
-    listo.textContent = "Listo, volver al presupuesto"; listo.className = "btn-primary";
+    listo.textContent = cierre; listo.className = "btn-primary";
     listo.style.cssText = "display:block;margin:0 auto";
     caja.append(contenido, listo); fondo.append(caja); document.body.append(fondo);
     const tecla = e => { if (e.key === "Escape" && !document.querySelector("dialog[open]")) { document.activeElement?.blur(); cerrar(); } };
@@ -1801,6 +1836,7 @@ label:focus-within,button:focus-visible,input:focus-visible,select:focus-visible
     listo.onclick = cerrar;
     fondo.onclick = e => { if (e.target === fondo) cerrar(); };
     document.addEventListener("keydown", tecla);
+    return cerrar;
   }
 
   volver.onclick = () => { M.hidden = false; volver.hidden = true; inicio(); };
