@@ -1640,12 +1640,21 @@ label:focus-within,button:focus-visible,input:focus-visible,select:focus-visible
     $m("mSeguir").onclick = inicio;
     if (!F.length) return;
     $m("mEditar").onclick = () => {
-      completa();
-      const card = $m("pLista").closest(".card");
-      card?.classList.remove("collapsed");
-      (card || $m("pLista")).scrollIntoView({ block: "start" });
+      window.pintarPresupuesto?.();
+      const panel = document.createElement("div"); panel.className = "card";
+      panel.style.cssText = "padding:12px;overflow-x:auto";
+      const lista = document.getElementById("pLista"), marca = document.createComment("lista");
+      lista.before(marca); panel.append(lista);
+      panel.onchange = () => window.pintarUF?.();
+      flotar(panel, () => { marca.replaceWith(lista); previa(); });
+      window.pintarUF?.();
     };
-    $m("mFormato").onclick = () => abrirFormato();
+    $m("mFormato").onclick = () => {
+      const card = document.getElementById("sec-informe"), marca = document.createComment("informe");
+      const plegada = card.classList.contains("collapsed");
+      card.before(marca); card.classList.remove("collapsed");
+      flotar(card, () => { card.classList.toggle("collapsed", plegada); marca.replaceWith(card); });
+    };
     $m("mPdf").onclick = () => { window.imprimirPresupuesto = true; window.print(); };
     $m("mXlsx").onclick = () => $m("pXlsx").click();
     V.querySelector("table").onclick = e => { const j = e.target.dataset.e;
@@ -1665,22 +1674,18 @@ label:focus-within,button:focus-visible,input:focus-visible,select:focus-visible
 
   const volver = document.createElement("button");
   volver.id = "mVolver"; volver.textContent = "Vista simple"; volver.hidden = true;
-  // Módulo de formato flotante: se traslada la tarjeta y al cerrar vuelve a su lugar
-  function abrirFormato() {
-    const card = document.getElementById("sec-informe");
-    const marca = document.createComment("informe"), plegada = card.classList.contains("collapsed");
+  // Ventana flotante sobre la Vista simple; al cerrar, alCerrar devuelve el contenido a su lugar
+  function flotar(contenido, alCerrar) {
     const fondo = document.createElement("div"), caja = document.createElement("div"), listo = document.createElement("button");
-    fondo.id = "mFondoFormato"; fondo.className = "no-print";
+    fondo.id = "mFondo"; fondo.className = "no-print";
     fondo.style.cssText = "position:fixed;inset:0;z-index:600;background:rgba(0,0,0,.6);overflow:auto;display:flex;padding:16px";
     caja.style.cssText = "margin:auto;width:100%;max-width:750px";
     listo.textContent = "Listo, volver al presupuesto"; listo.className = "btn-primary";
     listo.style.cssText = "display:block;margin:0 auto";
-    card.before(marca); card.classList.remove("collapsed");
-    caja.append(card, listo); fondo.append(caja); document.body.append(fondo);
-    const tecla = e => { if (e.key === "Escape") cerrar(); };
+    caja.append(contenido, listo); fondo.append(caja); document.body.append(fondo);
+    const tecla = e => { if (e.key === "Escape") { document.activeElement?.blur(); cerrar(); } };
     const cerrar = () => {
-      card.classList.toggle("collapsed", plegada);
-      marca.replaceWith(card); fondo.remove();
+      fondo.remove(); alCerrar();
       document.removeEventListener("keydown", tecla);
     };
     listo.onclick = cerrar;
