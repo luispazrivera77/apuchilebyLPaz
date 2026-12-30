@@ -740,7 +740,11 @@ $("formAddItem").addEventListener("submit", e => {
   getActiveApu().items.push({ type: $("itemType").value, desc: $("itemDesc").value.trim(), unit: $("itemUnit").value.trim(), qty: Number($("itemQty").value), price: Number($("itemPrice").value) });
   e.target.reset(); saveState(); renderAll();
 });
-$("btnNewApu").addEventListener("click", () => addApu({ name: "Nueva partida sin título", category: "General", unit: "m²", items: [] }));
+$("btnNewApu").addEventListener("click", () => {
+  const vacia = state.apus.find(a => esPropia(a) && a.name === "Nueva partida sin título" && !a.items.length);
+  if (!vacia) return addApu({ name: "Nueva partida sin título", category: "General", unit: "m²", items: [] });
+  state.activeId = vacia.id; saveState(); renderAll();
+});
 $("btnDuplicateApu").addEventListener("click", () => { const a = getActiveApu(); addApu({ ...structuredClone(a), name: a.name + " (Copia)" }); });
 $("btnDeleteApu").addEventListener("click", () => {
   if (state.apus.length <= 1) return alert("Debe quedar al menos una partida.");
@@ -1584,6 +1588,8 @@ label:focus-within,button:focus-visible,input:focus-visible,select:focus-visible
 #mQ{border-radius:999px!important;padding:16px 24px!important;font-size:1.1rem!important;box-shadow:var(--shadow)}
 #mLista{list-style:none;margin:8px 0;padding:0}
 #mLista button{display:flex;justify-content:space-between;gap:12px;width:100%;text-align:left;border:0;border-bottom:1px solid var(--border);border-radius:0;background:var(--surface)}
+#mLista li{display:flex;gap:6px}
+#mLista button[data-borrar]{width:auto;flex:none;justify-content:center;background:var(--surface);color:#ef4444}
 #mLista button.sel,#mLista button:hover{background:var(--accent-soft)}
 #mini .barra[hidden]{display:none}
 #mini .barra{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:center;margin:16px 0}
@@ -1644,7 +1650,7 @@ label:focus-within,button:focus-visible,input:focus-visible,select:focus-visible
     q.oninput = () => {
       const w = norm(q.value).split(/\s+/).filter(Boolean); sel = 0;
       const r = w.length || donde === "mis" ? state.apus.filter(a => { if (!enOrigen(a, donde)) return false; const t = norm(`${a.code} ${a.name} ${a.category}`); return w.every(x => t.includes(x)); }).slice(0, w.length ? 40 : Infinity) : [];
-      lista.innerHTML = r.map((a, i) => `<li><button data-id="${esc(a.id)}" class="${i ? "" : "sel"}"><span>${esc(a.code || "Mi APU")} ${esc(a.name)}</span><span>${clp(calcTotals(a).neto)} / ${esc(a.unit)}</span></button></li>`).join("") || (w.length ? "<li>No hay partidas con ese texto. Prueba con otra palabra.</li>" : donde === "mis" ? "<li>Aún no tienes APU propios. Modifica una partida y usa «Guardar como partida nueva».</li>" : "");
+      lista.innerHTML = r.map((a, i) => `<li><button data-id="${esc(a.id)}" class="${i ? "" : "sel"}"><span>${esc(a.code || "Mi APU")} ${esc(a.name)}</span><span>${clp(calcTotals(a).neto)} / ${esc(a.unit)}</span></button>${esPropia(a) ? `<button type="button" class="btn-danger" data-borrar="${esc(a.id)}" aria-label="Borrar ${esc(a.name)}">✕</button>` : ""}</li>`).join("") || (w.length ? "<li>No hay partidas con ese texto. Prueba con otra palabra.</li>" : donde === "mis" ? "<li>Aún no tienes APU propios. Modifica una partida y usa «Guardar como partida nueva».</li>" : "");
     };
     const marcar = () => ($m("mRespaldo").hidden = donde !== "mis", $m("mOrigen")).querySelectorAll("button").forEach(b => { const si = b.dataset.o === donde; b.className = si ? "btn-primary" : ""; b.setAttribute("aria-pressed", si); });
     $m("mOrigen").onclick = e => { const o = e.target.dataset.o; if (!o) return; donde = o; marcar(); q.oninput(); q.focus(); };
@@ -1652,13 +1658,23 @@ label:focus-within,button:focus-visible,input:focus-visible,select:focus-visible
     $m("mImportar").onclick = () => importarMisApu(inicio);
     marcar(); q.oninput();
     q.onkeydown = e => {
-      const b = [...lista.querySelectorAll("button")]; if (!b.length) return;
+      const b = [...lista.querySelectorAll("button[data-id]")]; if (!b.length) return;
       if (e.key === "Enter") return b[sel].click();
       if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
       e.preventDefault(); sel = (sel + (e.key === "ArrowDown" ? 1 : -1) + b.length) % b.length;
       b.forEach((x, i) => x.classList.toggle("sel", i === sel)); b[sel].scrollIntoView({ block: "nearest" });
     };
-    lista.onclick = e => { const b = e.target.closest("button"); if (b) abrir(state.apus.find(a => a.id === b.dataset.id)); };
+    lista.onclick = e => { const b = e.target.closest("button"); if (!b) return;
+      const id = b.dataset.borrar; if (!id) return abrir(state.apus.find(a => a.id === b.dataset.id));
+      const apu = state.apus.find(a => a.id === id), enPres = (state.presupuesto || []).some(f => f.id === id), texto = q.value;
+      window.confirmarQuitar(`¿Está seguro de que quiere borrar el APU «${apu.name}»?`, () => {
+        state.presupuesto = (state.presupuesto || []).filter(f => f.id !== id);
+        state.apus = state.apus.filter(a => a.id !== id);
+        if (state.activeId === id) state.activeId = state.apus[0].id;
+        saveState(); renderAll(); window.pintarPresupuesto?.(); inicio();
+        $m("mQ").value = texto; $m("mQ").oninput();
+      }, (enPres ? "También se quitará del presupuesto. " : "") + "Esta acción no se puede deshacer.");
+    };
     $m("mPres").onclick = previa;
     $m("mFull").onclick = completa;
     q.focus();
