@@ -961,6 +961,18 @@ body.simple #sec-parametros,body.simple #sec-detalle,body.simple #sec-recursos,b
     g("pApus").innerHTML = (unicas.length ? `<p><strong>APU del presupuesto (${unicas.length})</strong></p>` : "") + unicas.map(a =>
       `<details class="nota" data-id="${esc(a.id)}"${abiertos.has(a.id) ? " open" : ""}><summary>${esc(a.code || "Propia")} ${esc(a.name)}: ${clp(calcTotals(a).neto)} neto por ${esc(a.unit)}</summary><button type="button" class="btn-sm" data-ir="${esc(a.id)}">Trabajar este APU</button><div class="table-wrap">${window.htmlAPU ? window.htmlAPU(a) : ""}</div></details>`).join("");
   }
+  // Aviso antes de eliminar: <dialog> queda por encima de la Vista simple y de las ventanas flotantes
+  window.confirmarQuitar = (texto, quitar) => {
+    const d = document.createElement("dialog"); d.className = "no-print";
+    d.style.cssText = "margin:auto;max-width:min(420px,calc(100vw - 32px));padding:20px;border-radius:14px;border:1px solid var(--border);background:var(--surface);color:var(--text)";
+    d.innerHTML = '<p><strong></strong></p><p>Esta acción no se puede deshacer.</p><div style="display:flex;gap:10px;justify-content:flex-end;margin-top:16px"><button type="button" autofocus style="min-height:44px">Cancelar</button><button type="button" class="btn-danger" style="min-height:44px">Eliminar</button></div>';
+    d.querySelector("strong").textContent = texto;
+    const [no, si] = d.querySelectorAll("button");
+    no.onclick = () => d.close();
+    si.onclick = () => { d.close(); quitar(); };
+    d.onclose = () => d.remove();
+    document.body.append(d); d.showModal();
+  };
   function pinta() {
     const F = filas(), neto = F.reduce((s, f) => s + f.sub, 0), est = F.filter(f => esEstimada(f.a)).reduce((s, f) => s + f.sub, 0);
     g("pCsv").disabled = g("pPrint").disabled = g("pXlsx").disabled = !F.length;
@@ -980,7 +992,7 @@ body.simple #sec-parametros,body.simple #sec-detalle,body.simple #sec-recursos,b
       .filter(([id]) => state.apus.some(a => a.id === id)).map(([id, cant]) => ({ id, cant, ej: true }));
   }
   state.ejemploCargado = true; saveState();
-  g("pBorrarEj").onclick = () => { state.presupuesto = state.presupuesto.filter(f => !f.ej); saveState(); pinta(); };
+  g("pBorrarEj").onclick = () => window.confirmarQuitar("¿Eliminar todas las partidas de ejemplo?", () => { state.presupuesto = state.presupuesto.filter(f => !f.ej); saveState(); pinta(); });
   g("pAdd").onclick = () => {
     const cant = Number(g("pCant").value); if (!(cant > 0)) return g("pCant").focus();
     const id = g("pSel").value; if (!id) return g("pBuscar").focus();
@@ -988,7 +1000,9 @@ body.simple #sec-parametros,body.simple #sec-detalle,body.simple #sec-recursos,b
     if (fila) fila.cant += cant; else state.presupuesto.push({ id, cant });
     g("pCant").value = ""; saveState(); pinta();
   };
-  g("pLista").onclick = e => { const q = e.target.dataset.q; if (q === undefined) return; state.presupuesto.splice(Number(q), 1); saveState(); pinta(); };
+  g("pLista").onclick = e => { const q = e.target.dataset.q; if (q === undefined) return;
+    const fila = state.presupuesto[q], a = state.apus.find(x => x.id === fila.id);
+    window.confirmarQuitar(`¿Eliminar la partida «${a?.name ?? ""}»?`, () => { state.presupuesto.splice(state.presupuesto.indexOf(fila), 1); saveState(); pinta(); }); };
   g("pBuscar").oninput = () => opciones();
   g("pSel").onchange = () => opciones();
   g("pLista").onchange = e => { const i = e.target.dataset.c, v = Number(e.target.value); if (i === undefined) return; if (v > 0) { state.presupuesto[i].cant = v; saveState(); } pinta(); };
@@ -1687,7 +1701,7 @@ label:focus-within,button:focus-visible,input:focus-visible,select:focus-visible
     $m("mXlsx").onclick = () => $m("pXlsx").click();
     V.querySelector("table").onclick = e => { const j = e.target.dataset.e;
       if (j !== undefined) { const f = reales()[j]; origen = f.id; cantidad = f.cant; return abrir(state.apus.find(a => a.id === f.id)); }
-      const i = e.target.dataset.q; if (i === undefined) return; const L = reales(); L.splice(Number(i), 1); state.presupuesto = L; saveState(); window.pintarPresupuesto?.(); previa(); };
+      const i = e.target.dataset.q; if (i === undefined) return; window.confirmarQuitar(`¿Eliminar la partida «${F[i].a.name}»?`, () => { const L = reales(); L.splice(Number(i), 1); state.presupuesto = L; saveState(); window.pintarPresupuesto?.(); previa(); }); };
   }
 
   V.addEventListener("input", e => {
@@ -1711,7 +1725,7 @@ label:focus-within,button:focus-visible,input:focus-visible,select:focus-visible
     listo.textContent = "Listo, volver al presupuesto"; listo.className = "btn-primary";
     listo.style.cssText = "display:block;margin:0 auto";
     caja.append(contenido, listo); fondo.append(caja); document.body.append(fondo);
-    const tecla = e => { if (e.key === "Escape") { document.activeElement?.blur(); cerrar(); } };
+    const tecla = e => { if (e.key === "Escape" && !document.querySelector("dialog[open]")) { document.activeElement?.blur(); cerrar(); } };
     const cerrar = () => {
       fondo.remove(); alCerrar();
       document.removeEventListener("keydown", tecla);
