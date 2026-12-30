@@ -1817,6 +1817,14 @@ label:focus-within,button:focus-visible,input:focus-visible,select:focus-visible
   });
   V.addEventListener("click", e => { const x = e.target.dataset.x; if (x === undefined) return; const item = d.items[x]; window.confirmarQuitar(`¿Está seguro de que quiere borrar el recurso «${item.desc}»?`, () => { d.items.splice(d.items.indexOf(item), 1); editor(); }, "El cambio se aplica al guardar el APU."); });
 
+  // Contacto por WhatsApp: copia del enlace de la Vista completa, al pie de la Vista simple
+  const contacto = document.querySelector('.header-actions a[href^="https://wa.me/"]')?.cloneNode(true);
+  if (contacto) {
+    const pie = document.createElement("div"); pie.className = "barra no-print";
+    contacto.style.cssText += ";display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:8px 16px;border-radius:999px;font-weight:700";
+    pie.append(contacto); document.querySelector("#mini .caja").append(pie);
+  }
+
   const volver = document.createElement("button");
   volver.id = "mVolver"; volver.textContent = "Vista simple"; volver.hidden = true;
   // Ventana flotante sobre la Vista simple; al cerrar, alCerrar devuelve el contenido a su lugar
