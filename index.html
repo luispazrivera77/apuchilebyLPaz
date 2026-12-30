@@ -1923,5 +1923,29 @@ label:focus-within,button:focus-visible,input:focus-visible,select:focus-visible
   inicio();
 })();
 </script>
+<script>
+// Recomendación de 3 segundos antes de imprimir o descargar Excel
+(function () {
+  let pendiente = false, seguir = false;
+  document.addEventListener("click", e => {
+    const b = e.target.closest("button");
+    if (seguir || !b || !(/^(mPdf|mXlsx|pPrint|pXlsx|btnImprimir|btnImprimirApu)$/.test(b.id) || b.textContent.includes("Excel APU"))) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    if (pendiente) return;
+    pendiente = true;
+    const aviso = document.createElement("div");
+    aviso.className = "no-print"; aviso.setAttribute("role", "alert");
+    aviso.textContent = "Recuerde revisar sus precios unitarios y sus cubicaciones";
+    aviso.style.cssText = "position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);z-index:1000;width:min(420px,calc(100vw - 32px));padding:20px;border-radius:14px;border:2px solid var(--primary,#3b82f6);background:var(--surface);color:var(--text);box-shadow:0 10px 30px rgba(0,0,0,.4);font-weight:700;text-align:center";
+    (b.closest("dialog") || document.body).append(aviso);
+    setTimeout(() => {
+      aviso.remove(); pendiente = false;
+      if (!b.isConnected) return;
+      // espera a que el aviso se borre de la pantalla antes de abrir la impresión
+      setTimeout(() => { seguir = true; try { b.click(); } finally { seguir = false; } }, 50);
+    }, 3000);
+  }, true);
+})();
+</script>
 </body>
 </html>
