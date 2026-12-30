@@ -95,6 +95,9 @@ td.num, th.num { text-align:right; font-variant-numeric:tabular-nums; }
         <div class="card-body">
           <label for="filterChapter">Capítulo</label>
           <select id="filterChapter" style="margin-bottom:8px"><option value="">Todos los capítulos</option></select>
+          <label for="origenApu">Buscar en</label>
+          <select id="origenApu" style="margin-bottom:8px"><option value="todos">Todos los APU</option><option value="base">APU precargados</option><option value="mis">Mis APU</option></select>
+          <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px"><button type="button" class="btn-sm" onclick="exportarMisApu()">⬇️ Exportar Mis APU</button><button type="button" class="btn-sm" onclick="importarMisApu()">⬆️ Importar Mis APU</button></div>
           <label for="searchApu">Buscar partida</label>
           <input id="searchApu" type="text" placeholder="Ej: Hormigón, Excavación, Pintura..." />
           <button id="btnNewApu" class="btn-primary btn-sm" style="margin-top:10px">+ Nueva Partida</button>
@@ -591,6 +594,41 @@ const clp = n => "$" + Math.round(n || 0).toLocaleString("es-CL");
 const esEstimada = a => /valor estimado/i.test(a.obs || "") && !a.ref;
 const aprox = n => n > 0 ? Number(n.toPrecision(2)) : 0;
 const esPropia = a => /^apu-\d{10,}$/.test(a.id);
+// Respaldo de Mis APU: exportar a un archivo e importar sumando, sin borrar lo que ya existe
+function exportarMisApu() {
+  const apus = state.apus.filter(esPropia);
+  if (!apus.length) return alert("Todavía no tienes APU propios para exportar.");
+  const l = document.createElement("a");
+  l.href = URL.createObjectURL(new Blob([JSON.stringify({ tipo: "mis-apu", apus }, null, 2)], { type: "application/json" }));
+  l.download = `mis_apu_${new Date().toLocaleDateString("sv-SE")}.json`; l.click();
+  setTimeout(() => URL.revokeObjectURL(l.href), 1000);
+}
+function importarMisApu(alTerminar) {
+  const f = document.createElement("input"); f.type = "file"; f.accept = ".json,application/json";
+  f.onchange = async () => {
+    let lista;
+    try {
+      const datos = JSON.parse(await f.files[0].text(), (k, v) => typeof v === "string" ? v.replace(/</g, "‹").replace(/>/g, "›") : v);
+      if (datos.tipo !== "mis-apu" || !datos.apus.every(a => typeof a.name === "string" && typeof a.unit === "string" && Array.isArray(a.items) &&
+        a.items.every(i => typeof i.desc === "string" && Number.isFinite(Number(i.qty)) && Number.isFinite(Number(i.price))))) throw 0;
+      lista = datos.apus;
+    } catch (e) { return alert("Ese archivo no es un respaldo válido de Mis APU. No se cambió nada."); }
+    const firma = a => JSON.stringify([a.name, a.unit, a.items.map(i => [i.desc, i.unit, Number(i.qty), Number(i.price)])]);
+    const ya = new Set(state.apus.filter(esPropia).map(firma));
+    let n = 0, id = Date.now();
+    lista.forEach(a => {
+      if (ya.has(firma(a))) return;
+      ya.add(firma(a));
+      if (!esPropia({ id: a.id }) || state.apus.some(x => x.id === a.id)) { while (state.apus.some(x => x.id === "apu-" + id)) id++; a.id = "apu-" + id; }
+      state.apus.push({ ...a, code: "", category: String(a.category || "General") }); n++;
+    });
+    saveState(); applyState(); renderAll(); window.pintarPresupuesto?.();
+    alert(`APU importados: ${n}. Repetidos que se omitieron: ${lista.length - n}.`);
+    alTerminar?.();
+  };
+  f.click();
+}
+const enOrigen = (a, o) => o === "todos" || (o === "mis") === esPropia(a);
 function toggleCard(header) { header.parentElement.classList.toggle("collapsed"); }
 const getActiveApu = () => state.apus.find(a => a.id === state.activeId) || state.apus[0];
 
@@ -643,7 +681,7 @@ function renderApuList() {
   const scroll = $("apuList").scrollTop;
   const q = $("searchApu").value.trim().toLowerCase(), cap = $("filterChapter").value;
   const list = state.apus
-    .filter(a => (!cap || a.category === cap) && ((a.code || "") + " " + a.name + " " + a.category).toLowerCase().includes(q))
+    .filter(a => enOrigen(a, $("origenApu").value) && (!cap || a.category === cap) && ((a.code || "") + " " + a.name + " " + a.category).toLowerCase().includes(q))
     .sort(compareApus);
   $("apuCount").textContent = list.length;
   $("apuList").innerHTML = "";
@@ -685,6 +723,7 @@ function removeItem(i) {
 function addApu(apu) { apu.id = "apu-" + Date.now(); state.apus.push(apu); state.activeId = apu.id; saveState(); applyState(); renderAll(); }
 
 $("searchApu").addEventListener("input", renderApuList);
+$("origenApu").addEventListener("change", () => { renderApuList(); $("apuList").scrollTop = 0; });
 $("sortApu").addEventListener("change", () => { renderApuList(); $("apuList").scrollTop = 0; });
 document.querySelectorAll("[data-go]").forEach(b => b.addEventListener("click", () => {
   const card = $(b.dataset.go);
@@ -1546,6 +1585,7 @@ label:focus-within,button:focus-visible,input:focus-visible,select:focus-visible
 #mLista{list-style:none;margin:8px 0;padding:0}
 #mLista button{display:flex;justify-content:space-between;gap:12px;width:100%;text-align:left;border:0;border-bottom:1px solid var(--border);border-radius:0;background:var(--surface)}
 #mLista button.sel,#mLista button:hover{background:var(--accent-soft)}
+#mini .barra[hidden]{display:none}
 #mini .barra{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:center;margin:16px 0}
 #mini .nom{display:grid;grid-template-columns:1fr 90px;gap:6px;margin-bottom:8px}
 #mini .apu{min-width:760px}#mini .apu td{padding:6px 4px}#mini .apu td:first-child{width:30%}#mini .apu select{min-width:140px}#mini .apu input{min-width:64px}
@@ -1595,16 +1635,22 @@ label:focus-within,button:focus-visible,input:focus-visible,select:focus-visible
   const $m = id => document.getElementById(id);
   const cambio = () => JSON.stringify(d) !== original;
 
+  let donde = "todos";
   function inicio() {
     origen = null; cantidad = "";
-    vista("inicio", `<input id="mQ" type="search" placeholder="Escribe una partida, por ejemplo: hormigón" aria-label="Buscar partida" autocomplete="off"><ul id="mLista"></ul>
+    vista("inicio", `<input id="mQ" type="search" placeholder="Escribe una partida, por ejemplo: hormigón" aria-label="Buscar partida" autocomplete="off"><div class="barra" id="mOrigen" role="group" aria-label="Buscar en">${[["todos", "Todos"], ["base", "Precargados"], ["mis", `Mis APU (${state.apus.filter(esPropia).length})`]].map(([v, t]) => `<button type="button" data-o="${v}">${t}</button>`).join("")}</div><div class="barra" id="mRespaldo" hidden><button type="button" id="mExportar">⬇️ Exportar Mis APU</button><button type="button" id="mImportar">⬆️ Importar Mis APU</button></div><ul id="mLista"></ul>
       <div class="barra"><button id="mPres">Ver presupuesto (${reales().length})</button><button id="mFull">Vista completa</button></div>`);
     const q = $m("mQ"), lista = $m("mLista");
     q.oninput = () => {
       const w = norm(q.value).split(/\s+/).filter(Boolean); sel = 0;
-      const r = w.length ? state.apus.filter(a => { const t = norm(`${a.code} ${a.name} ${a.category}`); return w.every(x => t.includes(x)); }).slice(0, 40) : [];
-      lista.innerHTML = r.map((a, i) => `<li><button data-id="${esc(a.id)}" class="${i ? "" : "sel"}"><span>${esc(a.code || "Propia")} ${esc(a.name)}</span><span>${clp(calcTotals(a).neto)} / ${esc(a.unit)}</span></button></li>`).join("") || (w.length ? "<li>No hay partidas con ese texto. Prueba con otra palabra.</li>" : "");
+      const r = w.length || donde === "mis" ? state.apus.filter(a => { if (!enOrigen(a, donde)) return false; const t = norm(`${a.code} ${a.name} ${a.category}`); return w.every(x => t.includes(x)); }).slice(0, w.length ? 40 : Infinity) : [];
+      lista.innerHTML = r.map((a, i) => `<li><button data-id="${esc(a.id)}" class="${i ? "" : "sel"}"><span>${esc(a.code || "Mi APU")} ${esc(a.name)}</span><span>${clp(calcTotals(a).neto)} / ${esc(a.unit)}</span></button></li>`).join("") || (w.length ? "<li>No hay partidas con ese texto. Prueba con otra palabra.</li>" : donde === "mis" ? "<li>Aún no tienes APU propios. Modifica una partida y usa «Guardar como partida nueva».</li>" : "");
     };
+    const marcar = () => ($m("mRespaldo").hidden = donde !== "mis", $m("mOrigen")).querySelectorAll("button").forEach(b => { const si = b.dataset.o === donde; b.className = si ? "btn-primary" : ""; b.setAttribute("aria-pressed", si); });
+    $m("mOrigen").onclick = e => { const o = e.target.dataset.o; if (!o) return; donde = o; marcar(); q.oninput(); q.focus(); };
+    $m("mExportar").onclick = exportarMisApu;
+    $m("mImportar").onclick = () => importarMisApu(inicio);
+    marcar(); q.oninput();
     q.onkeydown = e => {
       const b = [...lista.querySelectorAll("button")]; if (!b.length) return;
       if (e.key === "Enter") return b[sel].click();
@@ -1638,7 +1684,7 @@ label:focus-within,button:focus-visible,input:focus-visible,select:focus-visible
       <div class="barra"><button id="mGuardar" class="btn-success">Guardar como partida nueva</button><button id="mIncluir" class="btn-primary"></button></div><p id="mAviso" role="status" class="barra"></p>`);
     $m("mAtras").onclick = () => { if (!cambio() || confirm("Hay cambios sin guardar. ¿Descartarlos?")) (origen ? previa : inicio)(); };
     $m("mMas").onclick = () => { d.items.push({ type: "Material", desc: "", unit: "un", qty: 1, price: 0 }); editor(); };
-    $m("mGuardar").onclick = () => { guardar(); despues("Partida nueva guardada."); };
+    $m("mGuardar").onclick = () => { guardar(); despues("Guardada en Mis APU."); };
     $m("mIncluir").onclick = () => {
       const cant = Number($m("mCant").value);
       if (!(cant > 0)) { $m("mAviso").textContent = "Escribe una cantidad mayor que cero."; return $m("mCant").focus(); }
