@@ -1533,6 +1533,34 @@ label:focus-within,button:focus-visible,input:focus-visible,select:focus-visible
 #mini table{width:100%;border-collapse:collapse;background:var(--surface)}
 #mini td,#mini th{padding:8px;border-bottom:1px solid var(--border);text-align:left}
 #mini .total{text-align:right;font-size:1.25rem;font-weight:700}
+/* Celular: cada fila de las tablas se muestra como tarjeta */
+@media screen and (max-width:600px){
+#mini{padding:12px}
+#mini button,#mFondo button{min-height:44px}
+#mini input,#mini select,#mFondo input,#mFondo select{font-size:16px!important;min-height:44px}
+#mQ::placeholder{font-size:14px}
+#mLista button>:last-child{white-space:nowrap}
+#mini .nom{grid-template-columns:1fr 70px}
+#mini table,#mini tbody,#mFondo table,#mFondo tbody{display:block;width:100%}
+#mini .apu{min-width:0}
+#mini thead,#mFondo thead,#mini tr:has(>th),#mFondo tr:has(>th){display:none}
+#mini tr,#mFondo tr{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:12px;margin-bottom:10px;border:1px solid var(--border);border-radius:10px;background:var(--surface)}
+#mini table td,#mFondo table td{display:block;width:auto!important;min-width:0;padding:0;border:0;text-align:left!important;white-space:normal!important;overflow-wrap:anywhere}
+#mini td:first-child,#mFondo td:first-child,#mini td:last-child,#mFondo td:last-child{grid-column:1/-1}
+#mini td:first-child,#mFondo td:first-child{font-weight:700}
+#mini td::before,#mFondo td::before{display:block;font-size:.75rem;font-weight:600;opacity:.65}
+#mini td:nth-child(2)::before,#mFondo td:nth-child(2)::before{content:"Cantidad"}
+#mini td:nth-child(3)::before,#mFondo td:nth-child(3)::before{content:"P. unitario"}
+#mini td:nth-child(4)::before,#mFondo td:nth-child(4)::before{content:"Subtotal"}
+#mini td:last-child,#mFondo td:last-child{display:flex;gap:8px;justify-content:flex-end}
+#mini .apu td:first-child::before{content:"Recurso"}
+#mini .apu td:nth-child(2)::before{content:"Unidad"}
+#mini .apu td:nth-child(3)::before{content:"Cantidad"}
+#mini .apu td:nth-child(4)::before{content:"P. unitario"}
+#mini .apu td:nth-child(5)::before{content:"Tipo"}
+#mini .apu td:nth-child(6)::before{content:"Subtotal"}
+#mini .apu select,#mini .apu input{min-width:0}
+}
 @media print{#mini{display:none!important}}
 </style>
 <div id="mini" class="inicio" role="main"><div class="caja"><h1>Asistente Web de APU y Presupuesto de Construcción</h1><div id="mVista"></div></div></div>
