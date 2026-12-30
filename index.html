@@ -66,6 +66,18 @@ td.num, th.num { text-align:right; font-variant-numeric:tabular-nums; }
 @media (max-width:640px) { .form-grid-4 { grid-template-columns:repeat(2,1fr) !important; } }
 @media print { .header-actions, .sidebar, .no-print, .tour-balloon, .tour-backdrop { display:none !important; } .grid-main { grid-template-columns:1fr; } body { background:#fff; color:#000; } }
 </style>
+<style>
+/* Pulso de luz del ícono WhatsApp */
+.wa-pulso{border-radius:50%;animation:waPulso 2s ease-in-out infinite}
+@keyframes waPulso{0%,100%{box-shadow:0 0 4px 1px rgba(37,211,102,.25);filter:drop-shadow(0 0 1px #25d366)}50%{box-shadow:0 0 16px 7px rgba(37,211,102,.55);filter:drop-shadow(0 0 6px #25d366)}}
+@media (prefers-reduced-motion:reduce){.wa-pulso{animation:none;box-shadow:0 0 10px 3px rgba(37,211,102,.45)}}
+</style>
+<style>
+/* Pulso de luz de la barra de búsqueda (Vista simple) */
+#mini #mQ{animation:qPulso 2.5s ease-in-out infinite}
+@keyframes qPulso{0%,100%{box-shadow:0 0 6px 1px rgba(59,130,246,.2)}50%{box-shadow:0 0 26px 7px rgba(59,130,246,.55)}}
+@media (prefers-reduced-motion:reduce){#mini #mQ{animation:none;box-shadow:0 0 16px 4px rgba(59,130,246,.4)}}
+</style>
 </head>
 <body>
 <div class="container">
@@ -1870,8 +1882,8 @@ label:focus-within,button:focus-visible,input:focus-visible,select:focus-visible
   const contacto = document.querySelector('.header-actions a[href^="https://wa.me/"]')?.cloneNode(true);
   if (contacto) {
     const pie = document.createElement("div"); pie.className = "barra no-print";
-    contacto.className = ""; contacto.style.cssText = "display:inline-flex;align-items:center;min-height:44px;padding:4px 10px;font-size:.85rem;color:var(--text);opacity:.6;text-decoration:none";
-    const icono = contacto.querySelector("svg"); icono.style.color = "#25d366";
+    contacto.className = ""; contacto.style.cssText = "display:inline-flex;align-items:center;min-height:44px;padding:4px 10px;font-size:.85rem;color:color-mix(in srgb,var(--text) 60%,transparent);text-decoration:none";
+    const icono = contacto.querySelector("svg"); icono.style.color = "#25d366"; icono.classList.add("wa-pulso");
     contacto.replaceChildren(icono, "Contacto"); contacto.setAttribute("aria-label", contacto.title);
     pie.append(contacto); document.querySelector("#mini .caja").append(pie);
   }
