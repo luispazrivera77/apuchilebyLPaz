@@ -1707,7 +1707,7 @@ label:focus-within,button:focus-visible,input:focus-visible,select:focus-visible
       ${mis ? '<div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px"><button type="button" data-r="exp">⬇️ Exportar Mis APU</button><button type="button" data-r="imp">⬆️ Importar Mis APU</button></div>' : ""}
       <div style="max-height:55vh;overflow:auto"></div>`;
     const filtro = panel.querySelector("input"), caja = panel.lastElementChild;
-    const fila = a => `<div style="display:flex;gap:6px;margin-bottom:4px"><button type="button" data-id="${esc(a.id)}" style="flex:1;display:flex;justify-content:space-between;gap:12px;text-align:left"><span>${esc(a.code || "Mi APU")} ${esc(a.name)}</span><span style="white-space:nowrap">${clp(calcTotals(a).neto)} / ${esc(a.unit)}</span></button>${mis ? `<button type="button" class="btn-danger" data-borrar="${esc(a.id)}" aria-label="Borrar ${esc(a.name)}">✕</button>` : ""}</div>`;
+    const fila = a => `<div style="display:flex;gap:6px;margin-bottom:4px"><button type="button" data-id="${esc(a.id)}" style="flex:1;display:flex;justify-content:space-between;gap:12px;text-align:left"><span>${esc(a.code || "Mi APU")} ${esc(a.name)}</span><span style="white-space:nowrap">${clp(calcTotals(a).neto)} / ${esc(a.unit)}</span></button>${mis ? `<button type="button" data-id="${esc(a.id)}" aria-label="Editar ${esc(a.name)}" title="Editar">✏️</button><button type="button" class="btn-danger" data-borrar="${esc(a.id)}" aria-label="Borrar ${esc(a.name)}">✕</button>` : ""}</div>`;
     const pintar = () => {
       const w = norm(filtro.value).split(/\s+/).filter(Boolean);
       const L = state.apus.filter(a => { const t = norm(`${a.code} ${a.name} ${a.category}`); return enOrigen(a, tipo) && w.every(x => t.includes(x)); });
@@ -1769,7 +1769,7 @@ label:focus-within,button:focus-visible,input:focus-visible,select:focus-visible
       <button id="mMas">Agregar recurso</button>
       <p>Los subtotales son costo directo; el neto suma leyes sociales, gastos generales y utilidad.</p><p class="total" id="mTotal"></p><p class="uf-total total" id="mUF"></p>
       <div class="barra"><label for="mCant">Cantidad para el presupuesto</label><input id="mCant" type="number" min="0" step="any" style="width:110px" value="${esc(cantidad)}"></div>
-      <div class="barra"><button id="mGuardar" class="btn-success">Guardar como partida nueva</button><button id="mIncluir" class="btn-primary"></button></div><p id="mAviso" role="status" class="barra"></p>`);
+      <div class="barra"><button id="mCambios" class="btn-success">Guardar cambios</button><button id="mGuardar" class="btn-success">Guardar como partida nueva</button><button id="mIncluir" class="btn-primary"></button></div><p id="mAviso" role="status" class="barra"></p>`);
     $m("mAtras").onclick = () => { if (!cambio() || confirm("Hay cambios sin guardar. ¿Descartarlos?")) (origen ? previa : inicio)(); };
     $m("mCod").onchange = e => {
       const apu = state.apus.find(a => a.id === d.id);
@@ -1777,6 +1777,11 @@ label:focus-within,button:focus-visible,input:focus-visible,select:focus-visible
       e.target.value = d.code;
     };
     $m("mMas").onclick = () => { d.items.push({ type: "Material", desc: "", unit: "un", qty: 1, price: 0 }); editor(); };
+    $m("mCambios").onclick = () => {
+      const i = state.apus.findIndex(a => a.id === d.id);
+      state.apus[i] = structuredClone(d); original = JSON.stringify(d);
+      saveState(); renderAll(); window.pintarPresupuesto?.(); despues("Cambios guardados.");
+    };
     $m("mGuardar").onclick = () => { guardar(); despues("Guardada en Mis APU."); };
     $m("mIncluir").onclick = () => {
       const cant = Number($m("mCant").value);
@@ -1795,6 +1800,7 @@ label:focus-within,button:focus-visible,input:focus-visible,select:focus-visible
     $m("mTotal").innerHTML = `Neto ${clp(t.neto)}<br>IVA ${clp(t.total - t.neto)}<br>Total ${clp(t.total)} por ${esc(d.unit)}`;
     $m("mUF").dataset.pesos = t.total; window.pintarUF?.();
     $m("mGuardar").disabled = !c;
+    $m("mCambios").style.display = esPropia(d) ? "" : "none"; $m("mCambios").disabled = !c;
     $m("mIncluir").textContent = origen ? (c ? "Guardar como nueva y actualizar presupuesto" : "Actualizar presupuesto") : (c ? "Guardar como nueva e incluir" : "Incluir al presupuesto");
     d.items.forEach((it, i) => { V.querySelector(`[data-i="${i}"] .sub`).textContent = clp(it.qty * it.price); });
     d.items.forEach((it, i) => { if (esDesgaste(it)) V.querySelector(`[data-i="${i}"] [data-k="price"]`).value = Math.round(it.price * 100) / 100; });
