@@ -1671,7 +1671,7 @@ label:focus-within,button:focus-visible,input:focus-visible,select:focus-visible
       borrarApu(id, () => { inicio(); $m("mQ").value = texto; $m("mQ").oninput(); });
     };
     $m("mPres").onclick = previa;
-    $m("mFull").onclick = completa;
+    $m("mFull").onclick = avisarCompleta;
     q.focus();
   }
 
@@ -1713,6 +1713,19 @@ label:focus-within,button:focus-visible,input:focus-visible,select:focus-visible
       if (state.activeId === id) state.activeId = state.apus[0].id;
       saveState(); renderAll(); window.pintarPresupuesto?.(); despuesDeBorrar();
     }, (enPres ? "También se quitará del presupuesto. " : "") + "Esta acción no se puede deshacer.");
+  }
+
+  // En celular se avisa antes de abrir la Vista completa
+  function avisarCompleta() {
+    if (!matchMedia("(max-width:600px), (pointer:coarse) and (max-height:600px)").matches) return completa();
+    const d = document.createElement("dialog"); d.className = "no-print";
+    d.style.cssText = "margin:auto;max-width:min(420px,calc(100vw - 32px));padding:20px;border-radius:14px;border:1px solid var(--border);background:var(--surface);color:var(--text)";
+    d.innerHTML = '<p><strong>La Vista completa no está optimizada para celular.</strong></p><p>Se recomienda usarla en un computador.</p><div style="display:flex;flex-wrap:wrap;gap:10px;justify-content:flex-end;margin-top:16px"><button type="button" style="min-height:44px">Abrir de todos modos</button><button type="button" class="btn-primary" autofocus style="min-height:44px">Seguir en Vista simple</button></div>';
+    const [abrirIgual, seguir] = d.querySelectorAll("button");
+    abrirIgual.onclick = () => { d.close(); completa(); };
+    seguir.onclick = () => d.close();
+    d.onclose = () => d.remove();
+    document.body.append(d); d.showModal();
   }
 
   function completa() { M.hidden = true; document.body.style.overflow = ""; renderAll(); window.pintarPresupuesto?.(); $m("mVolver").hidden = false; window.scrollTo(0, 0); }
